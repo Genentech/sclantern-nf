@@ -1,17 +1,23 @@
+# scrnallt-nf
 
-# Prerequisites
+Nextflow pipeline for single-cell / bulk TR (tandem repeat) genotyping (TRGT, DeepVariant) and merge/count workflows.
 
-Setup and activate conda environment. Two alternative ways.
-First, from the environment.yaml file:
+## Prerequisites
+
+Set up and activate a conda environment. Two options:
+
+**From the environment file:**
 ```
-conda create -f environment.yaml
+conda env create -f environment.yaml
+conda activate scrnalltpre2
 ```
-Alternatively, create the conda env manually:
+
+**Or create the env manually:**
 ```
 conda create -n scrnalltpre2
 conda activate scrnalltpre2
 
-mamba install \
+mamba install -c bioconda -c conda-forge \
       python r \
       samtools minimap2 \
       vcftools bcftools tabix \
@@ -20,23 +26,48 @@ mamba install \
       gatk4 trgt=2.0
 ```
 
-# Running
+## TRGT5 environment (optional)
 
-First, start a session to run nextflow
+To use [TRGT v5](https://github.com/PacificBiosciences/trgt) (phased BAM support, improved VCF merge):
+
+From the environment file:
+```
+conda env create -f environment_trgt5.yaml
+```
+
+Or create manually:
+```
+conda create -n scrnalltpre2_trgt5
+conda activate scrnalltpre2_trgt5
+
+mamba install -c bioconda -c conda-forge \
+      python r \
+      samtools minimap2 \
+      vcftools bcftools tabix \
+      bioconductor-rsamtools r-foreach r-doparallel \
+      biopython numpy pandas pysam \
+      gatk4 trgt=5.0
+```
+
+Use `conda activate scrnalltpre2_trgt5` when running the pipeline with TRGT v5.
+
+## Running
+
+Start an interactive session (e.g. on an HPC cluster):
 ```
 salloc --qos=desktop --partition=interactive_cpu -c 2 --mem 16G
 ```
 
-Load modules and conda env
+Load modules and activate the conda env (use `scrnalltpre2` or `scrnalltpre2_trgt5` for TRGT v5):
 ```
 ml Nextflow
 ml Micromamba
 conda activate scrnalltpre2
 ```
 
-Run nextflow:
+Run the pipeline (from the project directory):
 ```
-nextflow ~/devel/scrnallt-nf/main.nf \
+nextflow run main.nf \
          -profile shpc \
          -resume \
          --sample_sheet /PATH/TO/SAMPLE/SHEET.csv \
@@ -45,9 +76,13 @@ nextflow ~/devel/scrnallt-nf/main.nf \
          --outdir /PATH/TO/OUT/DIR
 ```
 
-The sample sheet should be a csv file, here is an example:
+The sample sheet must be a CSV with columns `sample_name` and `path`. Example:
 ```
 sample_name,path
 cells,/gstore/data/omni/biostat/lineage_tracing/hct116_cells_scisoseq_test.bam
 nuclei,/gstore/data/omni/biostat/lineage_tracing/hct116_nuclei_scisoseq_test.bam
 ```
+
+## Caveats
+
+Tested on small examples only. Resource settings (CPU/memory) may need adjustment for larger runs. Chromosome-level splitting is planned for scalability.

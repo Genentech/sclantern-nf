@@ -1,0 +1,25 @@
+# Conda environment for scrnallt-nf using TRGT v5 (PacificBiosciences/trgt).
+# TRGT 5.0.0 changelog: phased BAM support, improved VCF merge (--threads, --write-index, --no-index).
+# Create with: conda env create -f environment_trgt5.yaml
+# Or manually: conda create -n scrnalltpre2_trgt5 && conda activate scrnalltpre2_trgt5 && mamba install -c bioconda -c conda-forge ... trgt=5.0
+name: scrnalltpre2_trgt5
+channels:
+  - bioconda
+  - conda-forge
+dependencies:
+  - python
+  - r
+  - samtools
+  - minimap2
+  - vcftools
+  - bcftools
+  - tabix
+  - bioconductor-rsamtools
+  - r-foreach
+  - r-doparallel
+  - biopython
+  - numpy
+  - pandas
+  - pysam
+  - gatk4
+  - trgt=5.0
