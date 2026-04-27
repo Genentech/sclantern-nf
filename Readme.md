@@ -74,9 +74,11 @@ conda activate scrnalltpre2
 # or, for TRGT 5: conda activate scrnalltpre2_trgt5
 ```
 
-Run the pipeline (from the project directory):
+Run the pipeline (from the project directory). Put the Nextflow **work directory** on scratch so tasks do not fill the project or home disks (default would be `./work` under the current directory):
+
 ```
 nextflow run main.nf \
+         -w /scratch/site/u/taol9/nxf-work \
          -profile shpc \
          -resume \
          --sample_sheet /PATH/TO/SAMPLE/SHEET.csv \
@@ -84,6 +86,8 @@ nextflow run main.nf \
          --repeats_bed /gstore/data/ctgbioinfo/taol9/mas/repeats/human_GRCh38_no_alt_analysis_set.platinumTRs-v1.0.trgt.bed \
          --outdir /PATH/TO/OUT/DIR
 ```
+
+Use your own scratch path if different, e.g. `-w $SCRATCH/nxf-work` when `$SCRATCH` is set, or `export NXF_WORK=/path/to/nxf-work` instead of `-w`.
 
 **TRGT karyotype (preset only):** Pass `--trgt_karyotype XX` (default) or `--trgt_karyotype XY` to set TRGT’s `--karyotype` preset. Custom per-chromosome ploidy files are not passed through the pipeline; use TRGT standalone if you need a ploidy file.
 
