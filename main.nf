@@ -253,6 +253,7 @@ process trgt {
         --genome $ref_fa \
         --repeats $repeats_bed \
         --reads $fc_bam \
+        --karyotype $trgt_karyotype \
         --output-prefix trgt
 
     bcftools sort -Ob -o ${fc_bam.baseName}.trgt.sorted.vcf.gz trgt.vcf.gz
