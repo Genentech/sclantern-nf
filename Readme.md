@@ -65,11 +65,12 @@ Start an interactive session (e.g. on an HPC cluster):
 salloc --qos=desktop --partition=interactive_cpu -c 2 --mem 16G
 ```
 
-Load modules and activate the conda env (use `scrnalltpre2` or `scrnalltpre2_trgt5` for TRGT v5):
+Load modules and activate the conda environment matching your TRGT version:
 ```
 ml Nextflow
 ml Micromamba
 conda activate scrnalltpre2
+# or, for TRGT 5: conda activate scrnalltpre2_trgt5
 ```
 
 Run the pipeline (from the project directory):
