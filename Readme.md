@@ -43,7 +43,7 @@ Ensure `$SCRATCH` is set (interactive jobs often set it), or use `export NXF_WOR
 
 **Sample sheet:** CSV with columns `sample_name` and `path`. The repo ships `examples/sample_sheet.csv` and tiny test BAMs under `examples/bam/` (~1.4 MB).
 
-**Karyotype:** `--trgt_karyotype XX` (default) or `--trgt_karyotype XY` maps to TRGT’s `--karyotype` preset. Custom ploidy files are not wired through; use TRGT standalone for those.
+**Karyotype:** The example run uses `--trgt_karyotype XY` (male preset). Omit it or pass `--trgt_karyotype XX` for the default in `nextflow.config`. Both map to TRGT’s `--karyotype`. Custom ploidy files are not wired through; use TRGT standalone for those.
 
 ## Caveats
 
