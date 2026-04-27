@@ -1,0 +1,53 @@
+Apr-27 15:31:53.152 [main] DEBUG nextflow.cli.Launcher - $> nextflow run main.nf -profile shpc -resume --sample_sheet examples/sample_sheet.csv --ref_fa /gstore/data/ctgbioinfo/taol9/mas/singularity/reference/GRCh38_no_alt_analysis_set.fasta --repeats_bed /gstore/data/ctgbioinfo/taol9/mas/repeats/human_GRCh38_no_alt_analysis_set.platinumTRs-v1.0.trgt.bed --outdir examples/output
+Apr-27 15:31:53.233 [main] DEBUG nextflow.cli.CmdRun - N E X T F L O W  ~  version 25.10.0
+Apr-27 15:31:53.312 [main] DEBUG nextflow.config.ConfigBuilder - Found config local: /projects/site/gred/ctgbioinfo/taol9/mas/scrnallt-nf/nextflow.config
+Apr-27 15:31:53.315 [main] DEBUG nextflow.config.ConfigBuilder - Parsing config file: /projects/site/gred/ctgbioinfo/taol9/mas/scrnallt-nf/nextflow.config
+Apr-27 15:31:53.339 [main] DEBUG nextflow.config.ConfigBuilder - Applying config profile: `shpc`
+Apr-27 15:31:54.006 [main] DEBUG nextflow.config.ConfigBuilder - Available config profiles: [shpc, local]
+Apr-27 15:31:54.014 [main] WARN  nextflow.config.ConfigBuilder - It appears you have never run this project before -- Option `-resume` is ignored
+Apr-27 15:31:54.051 [main] DEBUG nextflow.plugin.PluginsFacade - Setting up plugin manager > mode=prod; embedded=false; plugins-dir=/home/taol9/.nextflow/plugins; core-plugins: nf-amazon@3.4.1,nf-azure@1.20.2,nf-cloudcache@0.5.0,nf-codecommit@0.5.0,nf-console@1.3.0,nf-google@1.23.3,nf-k8s@1.2.2,nf-tower@1.17.1,nf-wave@1.16.1
+Apr-27 15:31:54.061 [main] INFO  o.pf4j.DefaultPluginStatusProvider - Enabled plugins: []
+Apr-27 15:31:54.062 [main] INFO  o.pf4j.DefaultPluginStatusProvider - Disabled plugins: []
+Apr-27 15:31:54.065 [main] INFO  org.pf4j.DefaultPluginManager - PF4J version 3.12.0 in 'deployment' mode
+Apr-27 15:31:54.089 [main] DEBUG nextflow.util.RetryConfig - Missing nextflow session - using default retry config
+Apr-27 15:31:54.326 [main] INFO  org.pf4j.AbstractPluginManager - No plugins
+Apr-27 15:31:54.327 [main] DEBUG nextflow.plugin.PluginsFacade - Plugins default=[]
+Apr-27 15:31:54.327 [main] DEBUG nextflow.plugin.PluginsFacade - Plugins resolved requirement=[]
+Apr-27 15:31:54.342 [main] DEBUG n.secret.LocalSecretsProvider - Secrets store: /home/taol9/.nextflow/secrets/store.json
+Apr-27 15:31:54.345 [main] DEBUG nextflow.secret.SecretsLoader - Discovered secrets providers: [nextflow.secret.LocalSecretsProvider@1e692555] - activable => nextflow.secret.LocalSecretsProvider@1e692555
+Apr-27 15:31:54.349 [main] DEBUG nextflow.cli.CmdRun - Applied DSL=2 by global default
+Apr-27 15:31:54.363 [main] DEBUG nextflow.cli.CmdRun - Launching `main.nf` [romantic_caravaggio] DSL2 - revision: ea9f095c10
+Apr-27 15:31:54.408 [main] DEBUG nextflow.Session - Session UUID: 37a8d948-c4ea-4973-bc58-c948cbb9dcf5
+Apr-27 15:31:54.408 [main] DEBUG nextflow.Session - Run name: romantic_caravaggio
+Apr-27 15:31:54.409 [main] DEBUG nextflow.Session - Executor pool size: 16
+Apr-27 15:31:54.417 [main] DEBUG nextflow.file.FilePorter - File porter settings maxRetries=3; maxTransfers=50; pollTimeout=null
+Apr-27 15:31:54.421 [main] DEBUG nextflow.util.ThreadPoolBuilder - Creating thread pool 'FileTransfer' minSize=10; maxSize=48; workQueue=LinkedBlockingQueue[-1]; allowCoreThreadTimeout=false
+Apr-27 15:31:54.445 [main] DEBUG nextflow.cli.CmdRun - 
+  Version: 25.10.0 build 10289
+  Created: 22-10-2025 16:26 UTC (09:26 PDT)
+  System: Linux 4.18.0-553.8.1.el8_10.x86_64
+  Runtime: Groovy 4.0.28 on OpenJDK 64-Bit Server VM 21.0.5+11-LTS
+  Encoding: UTF-8 (UTF-8)
+  Process: 2256663@sc1ns040is17 [10.164.24.153]
+  CPUs: 16 - Mem: 754.5 GB (651.6 GB) - Swap: 100 GB (100 GB)
+Apr-27 15:31:54.459 [main] DEBUG nextflow.extension.FilesEx - Failed to create directory '/home/kammj2/scratch/scrnallt/work'
+java.nio.file.AccessDeniedException: /home/kammj2/scratch/scrnallt
+	at java.base/sun.nio.fs.UnixException.translateToIOException(UnixException.java:90)
+	at java.base/sun.nio.fs.UnixException.rethrowAsIOException(UnixException.java:106)
+	at java.base/sun.nio.fs.UnixException.rethrowAsIOException(UnixException.java:111)
+	at java.base/sun.nio.fs.UnixFileSystemProvider.checkAccess(UnixFileSystemProvider.java:355)
+	at java.base/java.nio.file.Files.createDirectories(Files.java:772)
+	at org.codehaus.groovy.vmplugin.v8.IndyInterface.fromCache(IndyInterface.java:321)
+	at nextflow.extension.FilesEx.mkdirs(FilesEx.groovy:493)
+	at nextflow.Session.init(Session.groovy:440)
+	at nextflow.script.ScriptRunner.execute(ScriptRunner.groovy:130)
+	at nextflow.cli.CmdRun.run(CmdRun.groovy:428)
+	at nextflow.cli.Launcher.run(Launcher.groovy:515)
+	at nextflow.cli.Launcher.main(Launcher.groovy:675)
+Apr-27 15:31:54.466 [main] DEBUG nextflow.cli.Launcher - Operation aborted
+nextflow.exception.AbortOperationException: Cannot create work-dir: /home/kammj2/scratch/scrnallt/work -- Make sure you have write permissions or specify a different directory by using the `-w` command line option
+	at nextflow.Session.init(Session.groovy:440)
+	at nextflow.script.ScriptRunner.execute(ScriptRunner.groovy:130)
+	at nextflow.cli.CmdRun.run(CmdRun.groovy:428)
+	at nextflow.cli.Launcher.run(Launcher.groovy:515)
+	at nextflow.cli.Launcher.main(Launcher.groovy:675)

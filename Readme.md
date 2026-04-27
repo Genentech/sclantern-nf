@@ -67,6 +67,7 @@ salloc --qos=desktop --partition=interactive_cpu -c 2 --mem 16G
 
 Load modules and activate the conda environment matching your TRGT version:
 ```
+bash
 ml Nextflow
 ml Micromamba
 conda activate scrnalltpre2
