@@ -304,6 +304,10 @@ include {merge_and_count as merge_and_count_trgt} from "./workflows/merge_and_co
 include {merge_and_count as merge_and_count_deepv} from "./workflows/merge_and_count.nf"
 
 workflow {
+    if ( !(params.trgt_karyotype in ['XX', 'XY']) ) {
+        error "params.trgt_karyotype must be 'XX' or 'XY' (TRGT preset strings), got: ${params.trgt_karyotype}"
+    }
+
     chroms = params.chroms.split(',').collect { "chr$it" }
     
     samples_split = Channel.fromPath(params.sample_sheet).splitCsv(header: true)
