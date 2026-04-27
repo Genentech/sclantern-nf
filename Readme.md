@@ -36,7 +36,7 @@ nextflow run main.nf -profile shpc -resume -w $SCRATCH/nxf-work \
   --outdir examples/output
 ```
 
-Use another work directory with `-w $SCRATCH/nxf-work` or `export NXF_WORK=/path/to/work` if needed.
+Ensure `$SCRATCH` is set (interactive jobs often set it), or use `export NXF_WORK=/path/to/work` instead of `-w`.
 
 **Sample sheet:** CSV with columns `sample_name` and `path`. The repo ships `examples/sample_sheet.csv` and tiny test BAMs under `examples/bam/` (~1.4 MB).
 
