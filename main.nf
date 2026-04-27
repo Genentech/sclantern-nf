@@ -238,7 +238,8 @@ process trgt {
     tuple(val(chrom),
           val(meta), path(fc_bam), path(fc_bam_bai),
           path(ref_fa), path(ref_faidx), path(ref_dict),
-          path(repeats_bed))
+          path(repeats_bed),
+          val(trgt_karyotype))
 
     output:
     tuple(val(meta),
