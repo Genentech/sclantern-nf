@@ -93,6 +93,8 @@ cells,/gstore/data/omni/biostat/lineage_tracing/hct116_cells_scisoseq_test.bam
 nuclei,/gstore/data/omni/biostat/lineage_tracing/hct116_nuclei_scisoseq_test.bam
 ```
 
+For TRGT 5 smoke tests, the repository includes `examples/sample_sheet.csv` and two tiny paired-end chunk BAMs under `examples/bam/` (~1.4 MB total). Run Nextflow from the project directory so those relative paths resolve.
+
 ## Caveats
 
 Tested on small examples only. Resource settings (CPU/memory) may need adjustment for larger runs. Chromosome-level splitting is planned for scalability.
