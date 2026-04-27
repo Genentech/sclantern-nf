@@ -2,9 +2,13 @@
 
 Nextflow pipeline for single-cell / bulk TR (tandem repeat) genotyping (TRGT, DeepVariant) and merge/count workflows.
 
+The default conda environment pins **TRGT 2.x** (`environment.yaml`). For **TRGT 5.x**, use the separate environment below—same pipeline entrypoint (`main.nf`), different `trgt` binary.
+
 ## Prerequisites
 
-Set up and activate a conda environment. Two options:
+Set up and activate a conda environment.
+
+### Default environment (TRGT 2)
 
 **From the environment file:**
 ```
@@ -26,16 +30,17 @@ mamba install -c bioconda -c conda-forge \
       gatk4 trgt=2.0
 ```
 
-## TRGT5 environment (optional)
+### TRGT 5 environment (optional)
 
-To use [TRGT v5](https://github.com/PacificBiosciences/trgt) (phased BAM support, improved VCF merge):
+Use this when you want [TRGT v5](https://github.com/PacificBiosciences/trgt) (e.g. **phased / haplotagged BAM** handling and other v5 improvements). TRGT 5.0 also improves standalone `trgt merge` (threading, indexing flags); **this pipeline still merges per-chromosome VCFs with `bcftools merge`** in `workflows/merge_and_count.nf`, unchanged from the TRGT 2 path.
 
-From the environment file:
+**From the environment file:**
 ```
 conda env create -f environment_trgt5.yaml
+conda activate scrnalltpre2_trgt5
 ```
 
-Or create manually:
+**Or create manually:**
 ```
 conda create -n scrnalltpre2_trgt5
 conda activate scrnalltpre2_trgt5
@@ -49,7 +54,9 @@ mamba install -c bioconda -c conda-forge \
       gatk4 trgt=5.0
 ```
 
-Use `conda activate scrnalltpre2_trgt5` when running the pipeline with TRGT v5.
+Confirm the active version with `trgt --version` before running Nextflow.
+
+Always `conda activate scrnalltpre2_trgt5` (not `scrnalltpre2`) when running the pipeline with TRGT 5.
 
 ## Running
 
