@@ -12,17 +12,26 @@ def get_format(record,key):
 
 def TRGT_record_filter(record,motif_len = 1,depth = 10, al=1, ap = 0.5):
     coverage = get_format(record,"SD")
+    # Haploid regions (e.g. chrY) or malformed rows may have fewer than two SD values.
+    if len(coverage) < 2:
+        return False
     if((coverage[0] is None) or ((coverage[0] < depth) or (coverage[1] < depth))):
         return(False)
         
     allele_length=get_format(record,"AL")
+    if len(allele_length) < 2:
+        return False
     if (allele_length[0] < al) or (allele_length[1] < al):
         return(False)
     allele_purity=get_format(record,"AP")
+    if len(allele_purity) < 2:
+        return False
     if((allele_purity[0] is None) or ((allele_purity[0] < ap) or (allele_purity[1] < ap))):
         return(False)
         
     genotype = get_format(record,"GT")
+    if len(genotype) < 2:
+        return False
     if((genotype[0] is None) or (genotype[0] == genotype[1])):
         return(False)
     
