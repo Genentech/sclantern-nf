@@ -42,6 +42,8 @@ def TRGT_record_filter(record,motif_len = 1,depth = 10, al=1, ap = 0.5):
     else:
         motif_repeat = get_format(record,"MC")
         motif_repeat = [i.split("_") for i in motif_repeat]
+        if len(motif_repeat) < 2:
+            return False
         flag = np.array(motif_repeat[0])[valid_motif_id] != np.array(motif_repeat[1])[valid_motif_id]
         if(sum(flag) == 0):
             return(False)
