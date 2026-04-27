@@ -69,7 +69,7 @@ Run the pipeline (from the project directory):
 ```
 nextflow run main.nf \
          -profile shpc \
-         --resume \
+         -resume \
          --sample_sheet /PATH/TO/SAMPLE/SHEET.csv \
          --ref_fa /gstore/data/ctgbioinfo/taol9/mas/singularity/reference/GRCh38_no_alt_analysis_set.fasta \
          --repeats_bed /gstore/data/ctgbioinfo/taol9/mas/repeats/human_GRCh38_no_alt_analysis_set.platinumTRs-v1.0.trgt.bed \
