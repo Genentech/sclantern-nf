@@ -1,3 +1,7 @@
+# Python
+__pycache__/
+*.py[cod]
+
 # Nextflow runtime
 work/
 .nextflow/
