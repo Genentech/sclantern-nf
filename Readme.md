@@ -69,12 +69,14 @@ Run the pipeline (from the project directory):
 ```
 nextflow run main.nf \
          -profile shpc \
-         -resume \
+         --resume \
          --sample_sheet /PATH/TO/SAMPLE/SHEET.csv \
          --ref_fa /gstore/data/ctgbioinfo/taol9/mas/singularity/reference/GRCh38_no_alt_analysis_set.fasta \
          --repeats_bed /gstore/data/ctgbioinfo/taol9/mas/repeats/human_GRCh38_no_alt_analysis_set.platinumTRs-v1.0.trgt.bed \
          --outdir /PATH/TO/OUT/DIR
 ```
+
+**TRGT karyotype (preset only):** Pass `--trgt_karyotype XX` (default) or `--trgt_karyotype XY` to set TRGT’s `--karyotype` preset. Custom per-chromosome ploidy files are not passed through the pipeline; use TRGT standalone if you need a ploidy file.
 
 The sample sheet must be a CSV with columns `sample_name` and `path`. Example:
 ```
