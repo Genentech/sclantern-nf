@@ -29,7 +29,7 @@ conda activate scrnalltpre2_trgt5
 ```
 
 ```
-nextflow run main.nf -profile shpc -resume -w /scratch/site/u/taol9/nxf-work \
+nextflow run main.nf -profile shpc -resume -w $SCRATCH/nxf-work \
   --sample_sheet examples/sample_sheet.csv \
   --ref_fa /gstore/data/ctgbioinfo/taol9/mas/singularity/reference/GRCh38_no_alt_analysis_set.fasta \
   --repeats_bed /gstore/data/ctgbioinfo/taol9/mas/repeats/human_GRCh38_no_alt_analysis_set.platinumTRs-v1.0.trgt.bed \
