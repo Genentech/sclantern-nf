@@ -1,53 +1,108 @@
 #!/usr/bin/env python3
 
 import argparse
-import pysam
-import numpy as np
+from typing import Any
 
-def get_format(record,key):
+import numpy as np
+import pysam
+
+
+def get_format(record: Any, key: str) -> Any:
     format_list = record.samples.items()[0][1].items()
     format_dict = dict(format_list)
-    
-    return(format_dict[key])
 
-def TRGT_record_filter(record,motif_len = 1,depth = 10, al=1, ap = 0.5):
-    coverage = get_format(record,"SD")
-    # Haploid regions (e.g. chrY) or malformed rows may have fewer than two SD values.
+    return format_dict[key]
+
+
+def _norm_chrom_contig(contig: str) -> str:
+    c = contig.strip()
+    if c.lower().startswith("chr"):
+        return c[3:]
+    return c
+
+
+def _is_sex_chromosome(contig: str) -> bool:
+    """True for chrX/chrY or X/Y style contig names."""
+    return _norm_chrom_contig(contig).upper() in ("X", "Y")
+
+
+def _TRGT_record_filter_sex_single(
+    record: Any, motif_len: int = 1, depth: int = 10, al: int = 1, ap: float = 0.5
+) -> bool:
+    """Filter hemizygous / single-allele TRGT rows on chrX or chrY (e.g. male sex chromosomes)."""
+    coverage = get_format(record, "SD")
+    if len(coverage) < 1 or coverage[0] is None or coverage[0] < depth:
+        return False
+
+    allele_length = get_format(record, "AL")
+    if len(allele_length) < 1 or allele_length[0] < al:
+        return False
+
+    allele_purity = get_format(record, "AP")
+    if len(allele_purity) < 1 or allele_purity[0] is None or allele_purity[0] < ap:
+        return False
+
+    genotype = get_format(record, "GT")
+    if len(genotype) < 1 or genotype[0] is None:
+        return False
+    # Do not require heterozygosity on hemizygous sex chromosomes.
+
+    motif = record.info["MOTIFS"]
+    valid_motif_id = [len(i) >= motif_len for i in motif]
+    if sum(valid_motif_id) == 0:
+        return False
+
+    motif_repeat = get_format(record, "MC")
+    motif_repeat = [i.split("_") for i in motif_repeat]
+    if len(motif_repeat) < 1:
+        return False
+    if len(motif_repeat) == 1:
+        return True
+    flag = np.array(motif_repeat[0])[valid_motif_id] != np.array(motif_repeat[1])[valid_motif_id]
+    return sum(flag) > 0
+
+
+def TRGT_record_filter(record: Any, motif_len: int = 1, depth: int = 10, al: int = 1, ap: float = 0.5) -> bool:
+    coverage = get_format(record, "SD")
+    # Male chrX/chrY (hemizygous): FORMAT often has one value per tag; keep these calls.
+    if _is_sex_chromosome(record.chrom) and len(coverage) == 1:
+        return _TRGT_record_filter_sex_single(record, motif_len, depth, al, ap)
+
+    # Autosomes and diploid chrX (e.g. female): require two alleles at FORMAT.
     if len(coverage) < 2:
         return False
-    if((coverage[0] is None) or ((coverage[0] < depth) or (coverage[1] < depth))):
-        return(False)
-        
-    allele_length=get_format(record,"AL")
+    if (coverage[0] is None) or ((coverage[0] < depth) or (coverage[1] < depth)):
+        return False
+
+    allele_length = get_format(record, "AL")
     if len(allele_length) < 2:
         return False
     if (allele_length[0] < al) or (allele_length[1] < al):
-        return(False)
-    allele_purity=get_format(record,"AP")
+        return False
+    allele_purity = get_format(record, "AP")
     if len(allele_purity) < 2:
         return False
-    if((allele_purity[0] is None) or ((allele_purity[0] < ap) or (allele_purity[1] < ap))):
-        return(False)
-        
-    genotype = get_format(record,"GT")
+    if (allele_purity[0] is None) or ((allele_purity[0] < ap) or (allele_purity[1] < ap)):
+        return False
+
+    genotype = get_format(record, "GT")
     if len(genotype) < 2:
         return False
-    if((genotype[0] is None) or (genotype[0] == genotype[1])):
-        return(False)
-    
+    if (genotype[0] is None) or (genotype[0] == genotype[1]):
+        return False
+
     motif = record.info["MOTIFS"]
     valid_motif_id = [len(i) >= motif_len for i in motif]
-    if(sum(valid_motif_id) == 0):
-        return(False)
-    else:
-        motif_repeat = get_format(record,"MC")
-        motif_repeat = [i.split("_") for i in motif_repeat]
-        if len(motif_repeat) < 2:
-            return False
-        flag = np.array(motif_repeat[0])[valid_motif_id] != np.array(motif_repeat[1])[valid_motif_id]
-        if(sum(flag) == 0):
-            return(False)
-    return(True)
+    if sum(valid_motif_id) == 0:
+        return False
+    motif_repeat = get_format(record, "MC")
+    motif_repeat = [i.split("_") for i in motif_repeat]
+    if len(motif_repeat) < 2:
+        return False
+    flag = np.array(motif_repeat[0])[valid_motif_id] != np.array(motif_repeat[1])[valid_motif_id]
+    if sum(flag) == 0:
+        return False
+    return True
 #TODO: ADD purity, length, and output motif
 def TRGT_vcf_filter(vcf_file,out_file, motif_len = 1,depth=10, al=1, ap = 0.5):
     vcf = pysam.VariantFile(vcf_file,"r")
