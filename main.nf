@@ -298,7 +298,7 @@ process deepv {
           val(meta), path(fc_bam), path(fc_bam_bai),
           path(ref_fa), path(ref_faidx), path(ref_dict),
           path(repeats_bed),
-          path(par_regions_bed, optional: true))
+          path(par_regions_bed))
 
     output:
     tuple(val(meta),
