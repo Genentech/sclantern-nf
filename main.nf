@@ -1,5 +1,23 @@
 include { sort_index as sort_index_orig } from './modules/samtools_sort_index.nf'
 
+/**
+ * Map sample_sheet `gender` (male|female) to TRGT/DV karyotype XX|XY.
+ * Empty/missing gender uses params.trgt_karyotype as fallback.
+ */
+String row_karyotype(Map row) {
+    if (!row.containsKey('gender') || row.gender == null || row.gender.toString().trim().isEmpty()) {
+        return params.trgt_karyotype
+    }
+    def g = row.gender.toString().trim().toLowerCase()
+    if (g == 'female') {
+        return 'XX'
+    }
+    if (g == 'male') {
+        return 'XY'
+    }
+    error "gender must be 'male' or 'female' (or empty for params.trgt_karyotype fallback), got: ${row.gender}"
+}
+
 process split_bam_by_chrom {
     label "shortJob"
     label "tinyMem"

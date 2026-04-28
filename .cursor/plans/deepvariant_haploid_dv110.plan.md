@@ -4,16 +4,16 @@ overview: Add sample_sheet column gender (male|female) → per-sample XX/XY for 
 todos:
   - id: sample-sheet-gender
     content: Add gender column (male|female) to CSV schema, examples/sample_sheet.csv, README; map to XX/XY with validation
-    status: in_progress
+    status: completed
   - id: channel-meta-karyotype
     content: Parse gender in main.nf into meta.karyotype (female→XX, male→XY); carry meta through all downstream channels
-    status: pending
+    status: in_progress
   - id: trgt-per-sample-karyotype
     content: Update process trgt + workflow wiring — per-sample --karyotype from meta; drop Channel.value(params.trgt_karyotype)
     status: pending
   - id: config-params
     content: Add deepvariant_haploid_contigs, deepvariant_par_regions_bed (and optional deepvariant_version default 1.10.0) to nextflow.config; fallback when gender absent
-    status: pending
+    status: completed
   - id: deepv-process
     content: Keep container at DV 1.10.0; conditional --haploid_contigs/--par_regions_bed from meta.karyotype; optional PAR path input
     status: pending
