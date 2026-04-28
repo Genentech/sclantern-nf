@@ -290,13 +290,14 @@ process deepv {
     label "highMem"
     label "longJob"
 
-    container "docker://google/deepvariant:1.10.0"
-    
+    container "docker://google/deepvariant:${params.deepvariant_version}"
+
     input:
     tuple(val(chrom),
           val(meta), path(fc_bam), path(fc_bam_bai),
           path(ref_fa), path(ref_faidx), path(ref_dict),
-          path(repeats_bed))
+          path(repeats_bed),
+          path(par_regions_bed, optional: true))
 
     output:
     tuple(val(meta),
@@ -304,6 +305,11 @@ process deepv {
           path("${fc_bam.baseName}.deepv.vcf.gz.tbi"))
 
     script:
+    def haploid_arg = (meta.karyotype == 'XY') ? "--haploid_contigs \"${params.deepvariant_haploid_contigs}\"" : ''
+    def par_arg = ''
+    if (meta.karyotype == 'XY' && par_regions_bed && params.deepvariant_par_regions_bed) {
+        par_arg = "--par_regions_bed \"${par_regions_bed}\""
+    }
     """
     /opt/deepvariant/bin/run_deepvariant \
         --model_type PACBIO \
@@ -311,7 +317,8 @@ process deepv {
         --reads "${fc_bam}" \
         --output_vcf "${fc_bam.baseName}.deepv.vcf.gz" \
         --sample_name ${meta.sample} \
-        --num_shards "$task.cpus" # Use allocated cores for sharding
+        --num_shards "$task.cpus" \
+        ${haploid_arg} ${par_arg}
     """
 }
 
