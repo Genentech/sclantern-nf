@@ -417,8 +417,6 @@ workflow {
         ).combine(
             split_bed.out,
             by: 0
-        ).combine(
-            Channel.value(params.trgt_karyotype)
         )
     )
 
