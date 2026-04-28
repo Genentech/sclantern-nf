@@ -4,7 +4,7 @@ overview: Add sample_sheet column gender (male|female) → per-sample XX/XY for 
 todos:
   - id: sample-sheet-gender
     content: Add gender column (male|female) to CSV schema, examples/sample_sheet.csv, README; map to XX/XY with validation
-    status: pending
+    status: in_progress
   - id: channel-meta-karyotype
     content: Parse gender in main.nf into meta.karyotype (female→XX, male→XY); carry meta through all downstream channels
     status: pending
