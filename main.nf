@@ -337,9 +337,13 @@ workflow {
     chroms = params.chroms.split(',').collect { "chr$it" }
     
     samples_split = Channel.fromPath(params.sample_sheet).splitCsv(header: true)
-    in_bam_ch = samples_split.map{
-        row -> tuple([sample: row.sample_name], file(row.path))
+    in_bam_ch = samples_split.map { row ->
+        tuple([sample: row.sample_name, karyotype: row_karyotype(row)], file(row.path))
     }
+
+    par_bed_for_deepv = params.deepvariant_par_regions_bed
+        ? Channel.fromPath(params.deepvariant_par_regions_bed, checkIfExists: true)
+        : Channel.value(null)
 
     sort_index_orig(in_bam_ch)
     
