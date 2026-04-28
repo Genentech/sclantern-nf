@@ -15,7 +15,8 @@ String row_karyotype(row) {
     if (g == 'male') {
         return 'XY'
     }
-    error "gender must be 'male' or 'female' (or empty for params.trgt_karyotype fallback), got: ${row.gender}"
+    throw new IllegalArgumentException(
+        "gender must be 'male' or 'female' (or empty for params.trgt_karyotype fallback), got: ${row.gender}")
 }
 
 process split_bam_by_chrom {

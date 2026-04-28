@@ -7,25 +7,25 @@ todos:
     status: completed
   - id: channel-meta-karyotype
     content: Parse gender in main.nf into meta.karyotype (female→XX, male→XY); carry meta through all downstream channels
-    status: in_progress
+    status: completed
   - id: trgt-per-sample-karyotype
     content: Update process trgt + workflow wiring — per-sample --karyotype from meta; drop Channel.value(params.trgt_karyotype)
-    status: pending
+    status: completed
   - id: config-params
     content: Add deepvariant_haploid_contigs, deepvariant_par_regions_bed (and optional deepvariant_version default 1.10.0) to nextflow.config; fallback when gender absent
     status: completed
   - id: deepv-process
     content: Keep container at DV 1.10.0; conditional --haploid_contigs/--par_regions_bed from meta.karyotype; optional PAR path input
-    status: pending
+    status: completed
   - id: workflow-wire-par
     content: Combine PAR file into deepv input channel when param set
-    status: pending
+    status: completed
   - id: vcf-filter-dv-xy
     content: Align DV VCF filter with XY haploid DV output using per-sample karyotype (vcf_filter.py + filter_vcf.nf); TRGT filter already sex-aware via trgt mode
-    status: pending
+    status: completed
   - id: readme
     content: Document gender male|female, mapping to XX/XY, param fallback, TRGT + DeepVariant behavior in Readme.md
-    status: pending
+    status: completed
 isProject: true
 ---
 
