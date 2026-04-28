@@ -344,7 +344,7 @@ workflow {
 
     par_bed_for_deepv = params.deepvariant_par_regions_bed
         ? Channel.value(file(params.deepvariant_par_regions_bed, checkIfExists: true))
-        : Channel.from([null])
+        : Channel.value(file("${projectDir}/assets/NO_PAR.bed", checkIfExists: true))
 
     sort_index_orig(in_bam_ch)
     
