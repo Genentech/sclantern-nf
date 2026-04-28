@@ -445,6 +445,8 @@ workflow {
         ).combine(
             split_bed.out,
             by: 0
+        ).combine(
+            par_bed_for_deepv
         )
     )
 
