@@ -117,28 +117,55 @@ def TRGT_vcf_filter(vcf_file,out_file, motif_len = 1,depth=10, al=1, ap = 0.5):
     #pysam.tabix_index(out_file, preset="vcf", force=True)
     return(out_list)
 
-def DV_record_filter(record,qual = 10,depth = 10):
-    coverage = get_format(record,"DP")
-    if((coverage is None) or (coverage < depth)):
-        return(False)
-    
-    genotype = get_format(record,"GT")
-    if((genotype[0] is None) or (genotype[0] == genotype[1])):
-        return(False)
-    
-    if(record.qual < qual):
-        return(False)
-    
-    return(True)
+def _dv_gt_has_alt(genotype: tuple[Any, ...] | list[Any]) -> bool:
+    """True if any called allele is non-reference."""
+    if not genotype:
+        return False
+    return any(a is not None and a > 0 for a in genotype)
 
-def DV_vcf_filter(vcf_file,out_file,qual = 10, depth = 10):
-    vcf = pysam.VariantFile(vcf_file,"r")
-    out = pysam.VariantFile(out_file,"wb",header=vcf.header)
+
+def DV_record_filter(
+    record: Any,
+    qual: int = 10,
+    depth: int = 10,
+    karyotype: str = "XX",
+) -> bool:
+    """Filter DeepVariant records; XY males use relaxed rules on chrX/chrY (haploid-style GT)."""
+    coverage = get_format(record, "DP")
+    if (coverage is None) or (coverage < depth):
+        return False
+
+    if record.qual < qual:
+        return False
+
+    genotype = get_format(record, "GT")
+    if genotype[0] is None:
+        return False
+
+    # Male sex chromosomes: DeepVariant haploid output is hom-ref / hom-alt, not HET.
+    if karyotype == "XY" and _is_sex_chromosome(record.chrom):
+        return _dv_gt_has_alt(genotype)
+
+    if genotype[0] == genotype[1]:
+        return False
+
+    return True
+
+
+def DV_vcf_filter(
+    vcf_file: str,
+    out_file: str,
+    qual: int = 10,
+    depth: int = 10,
+    karyotype: str = "XX",
+) -> list[Any]:
+    vcf = pysam.VariantFile(vcf_file, "r")
+    out = pysam.VariantFile(out_file, "wb", header=vcf.header)
 
     out_list = []
-    
+
     for record in vcf:
-        if(DV_record_filter(record,qual,depth)):
+        if DV_record_filter(record, qual, depth, karyotype=karyotype):
             out_list.append(record)
             out.write(record)
     #pysam.tabix_index(out_file, preset="vcf", force=True)
