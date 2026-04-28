@@ -13,11 +13,13 @@ process filter_vcf {
           path("${in_vcf.baseName}.filtered.gz.csi"))
 
     script:
+    def dv_karyotype_arg = (mode == 'dv') ? "--karyotype ${meta.karyotype}" : ''
     """
     vcf_filter.py \
         --in_vcf $in_vcf \
         --out_vcf tmp.vcf \
-        --mode $mode
+        --mode $mode \
+        $dv_karyotype_arg
 
     bcftools view tmp.vcf -Oz -o ${in_vcf.baseName}.filtered.gz
     bcftools index ${in_vcf.baseName}.filtered.gz

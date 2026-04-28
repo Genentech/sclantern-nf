@@ -1,3 +1,3 @@
 sample_name,path,gender
-cells,examples/bam/hct116_cells_scisoseq_test.bam,female
-nuclei,examples/bam/hct116_nuclei_scisoseq_test.bam,female
+cells,examples/bam/hct116_cells_scisoseq_test.bam,male
+nuclei,examples/bam/hct116_nuclei_scisoseq_test.bam,male
