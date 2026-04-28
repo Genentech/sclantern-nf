@@ -34,15 +34,18 @@ nextflow run main.nf -profile shpc -resume -w $SCRATCH/nxf-work \
   --sample_sheet examples/sample_sheet.csv \
   --ref_fa /gstore/data/ctgbioinfo/taol9/mas/singularity/reference/GRCh38_no_alt_analysis_set.fasta \
   --repeats_bed /gstore/data/ctgbioinfo/taol9/mas/repeats/human_GRCh38_no_alt_analysis_set.platinumTRs-v1.0.trgt.bed \
-  --trgt_karyotype XY \
   --outdir examples/output
 ```
 
 Ensure `$SCRATCH` is set (interactive jobs often set it), or use `export NXF_WORK=/path/to/work` instead of `-w`.
 
-**Sample sheet:** CSV with columns `sample_name` and `path`. The repo ships `examples/sample_sheet.csv` and small test BAMs under `examples/bam/` (~4 MB each; includes 10k reads from chrX and 10k from chrY per sample for sex-chromosome coverage, plus indexed `.bai` files).
+**Sample sheet:** CSV with columns **`sample_name`**, **`path`**, and **`gender`**. Values for **`gender`** must be **`male`** or **`female`** (case-insensitive; surrounding whitespace is trimmed). Internally, **`female`** maps to karyotype **`XX`** and **`male`** to **`XY`** for TRGT (`--karyotype`), DeepVariant haploid sex-chromosome calling (`--haploid_contigs` when XY), and DeepVariant VCF filtering.
 
-**Karyotype:** The example run uses `--trgt_karyotype XY` (male preset). Omit it or pass `--trgt_karyotype XX` for the default in `nextflow.config`. Both map to TRGT’s `--karyotype`. Custom ploidy files are not wired through; use TRGT standalone for those.
+If **`gender`** is missing or empty for a row, **`params.trgt_karyotype`** is used (**`XX`** by default in `nextflow.config`). **`params.trgt_karyotype`** must remain **`XX`** or **`XY`** when used as this fallback.
+
+The repo ships `examples/sample_sheet.csv` and small test BAMs under `examples/bam/` (~4 MB each; includes 10k reads from chrX and 10k from chrY per sample for sex-chromosome coverage, plus indexed `.bai` files).
+
+**DeepVariant (XY samples):** When karyotype is **`XY`**, `run_deepvariant` receives **`--haploid_contigs`** from **`params.deepvariant_haploid_contigs`** (default `chrX,chrY`). Optionally set **`params.deepvariant_par_regions_bed`** to a PAR BED path on the host to pass **`--par_regions_bed`** into DeepVariant (staging is handled by Nextflow). The DeepVariant image tag is **`params.deepvariant_version`** (default **`1.10.0`**).
 
 ## Caveats
 
