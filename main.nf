@@ -308,7 +308,7 @@ process deepv {
     script:
     def haploid_arg = (meta.karyotype == 'XY') ? "--haploid_contigs \"${params.deepvariant_haploid_contigs}\"" : ''
     def par_arg = ''
-    if (meta.karyotype == 'XY' && params.deepvariant_par_regions_bed && par_regions_bed) {
+    if (meta.karyotype == 'XY' && params.deepvariant_par_regions_bed) {
         par_arg = "--par_regions_bed \"${par_regions_bed}\""
     }
     """
