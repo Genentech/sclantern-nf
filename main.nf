@@ -4,7 +4,7 @@ include { sort_index as sort_index_orig } from './modules/samtools_sort_index.nf
  * Map sample_sheet `gender` (male|female) to TRGT/DV karyotype XX|XY.
  * Empty/missing gender uses params.trgt_karyotype as fallback.
  */
-String row_karyotype(Map row) {
+String row_karyotype(row) {
     if (!row.containsKey('gender') || row.gender == null || row.gender.toString().trim().isEmpty()) {
         return params.trgt_karyotype
     }
@@ -257,8 +257,7 @@ process trgt {
     tuple(val(chrom),
           val(meta), path(fc_bam), path(fc_bam_bai),
           path(ref_fa), path(ref_faidx), path(ref_dict),
-          path(repeats_bed),
-          val(trgt_karyotype))
+          path(repeats_bed))
 
     output:
     tuple(val(meta),
