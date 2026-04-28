@@ -171,19 +171,25 @@ def DV_vcf_filter(
     #pysam.tabix_index(out_file, preset="vcf", force=True)
     return(out_list)
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(description="Filter TRGT VCF entries before variant calling")
     parser.add_argument("--in_vcf", required=True, help="Path to original VCF")
     parser.add_argument("--out_vcf", required=True, help="Path to filtered VCF")
     parser.add_argument("--mode", required=True, help="Either dv (for deepvariant) or trgt")
+    parser.add_argument(
+        "--karyotype",
+        default="XX",
+        choices=("XX", "XY"),
+        help="Sample karyotype (dv mode only); XY enables haploid-style chrX/chrY filtering",
+    )
     args = parser.parse_args()
 
     if args.mode == "dv":
-        DV_vcf_filter(args.in_vcf, args.out_vcf)
+        DV_vcf_filter(args.in_vcf, args.out_vcf, karyotype=args.karyotype)
     elif args.mode == "trgt":
         TRGT_vcf_filter(args.in_vcf, args.out_vcf)
     else:
-        raise Exception(f"Unrecognized mode {args.mode}: must be one of dv, trgt")
+        raise ValueError(f"Unrecognized mode {args.mode}: must be one of dv, trgt")
 
 if __name__ == "__main__":
     main()
