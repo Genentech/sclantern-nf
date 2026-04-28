@@ -22,7 +22,7 @@ isProject: true
 
 # Add DeepVariant haploid (karyotype) options (container stays 1.10.0)
 
-**Canonical plan file (repo):** [.cursor/plans/deepvariant_haploid_dv110.plan.md](deepvariant_haploid_dv110.plan.md) — safe to commit; resume work here. A copy may also exist under `~/.cursor/plans/` for Cursor UI history.
+**Canonical plan file (repo):** [.cursor/plans/deepvariant_haploid_dv110.plan.md](../plans/deepvariant_haploid_dv110.plan.md) — safe to commit; resume work here. A copy may also exist under `~/.cursor/plans/` for Cursor UI history.
 
 ## Goal
 
