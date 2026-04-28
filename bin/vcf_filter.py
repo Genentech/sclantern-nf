@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 
 import argparse
-from typing import Any
+from typing import Any, Iterable
 
 import numpy as np
 import pysam
@@ -117,7 +117,7 @@ def TRGT_vcf_filter(vcf_file,out_file, motif_len = 1,depth=10, al=1, ap = 0.5):
     #pysam.tabix_index(out_file, preset="vcf", force=True)
     return(out_list)
 
-def _dv_gt_has_alt(genotype: tuple[Any, ...] | list[Any]) -> bool:
+def _dv_gt_has_alt(genotype: Iterable[Any] | None) -> bool:
     """True if any called allele is non-reference."""
     if not genotype:
         return False
