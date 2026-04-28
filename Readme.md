@@ -30,14 +30,15 @@ conda activate scrnalltpre2_trgt5
 ```
 
 ```
-nextflow run main.nf -profile shpc -resume -w $SCRATCH/nxf-work \
+nextflow run main.nf -profile shpc -resume \
+  -w "${SCRATCH:-$PWD}/nxf-work" \
   --sample_sheet examples/sample_sheet.csv \
   --ref_fa /gstore/data/ctgbioinfo/taol9/mas/singularity/reference/GRCh38_no_alt_analysis_set.fasta \
   --repeats_bed /gstore/data/ctgbioinfo/taol9/mas/repeats/human_GRCh38_no_alt_analysis_set.platinumTRs-v1.0.trgt.bed \
   --outdir examples/output
 ```
 
-Ensure `$SCRATCH` is set (interactive jobs often set it), or use `export NXF_WORK=/path/to/work` instead of `-w`.
+Work directory: `-w "${SCRATCH:-$PWD}/nxf-work"` uses `$SCRATCH` when set (common on clusters), otherwise a `nxf-work` folder under the current directory. You can instead set `export NXF_WORK=/path/to/work` and drop `-w`, or pass any explicit path to `-w`.
 
 **Sample sheet:** CSV with columns **`sample_name`**, **`path`**, and **`gender`**. Values for **`gender`** must be **`male`** or **`female`** (case-insensitive; surrounding whitespace is trimmed). Internally, **`female`** maps to karyotype **`XX`** and **`male`** to **`XY`** for TRGT (`--karyotype`), DeepVariant haploid sex-chromosome calling (`--haploid_contigs` when XY), and DeepVariant VCF filtering.
 
