@@ -342,8 +342,8 @@ workflow {
     }
 
     par_bed_for_deepv = params.deepvariant_par_regions_bed
-        ? Channel.fromPath(params.deepvariant_par_regions_bed, checkIfExists: true)
-        : Channel.value(null)
+        ? Channel.fromPath(params.deepvariant_par_regions_bed, checkIfExists: true).first()
+        : Channel.from([null])
 
     sort_index_orig(in_bam_ch)
     
