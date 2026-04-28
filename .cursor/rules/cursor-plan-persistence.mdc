@@ -1,0 +1,26 @@
+---
+description: Save Plan Mode and substantial plans under .cursor/plans/ for resume
+alwaysApply: true
+---
+
+# Cursor plan persistence
+
+When using Plan Mode or producing a substantial implementation plan (multi-step work, architecture, phased refactors), **write it into this repo** so another session or teammate can pick it up without re-deriving context.
+
+## Where and how
+
+- **Directory**: `.cursor/plans/` (Markdown files; safe to commit).
+- **Filename**: Short, unique slug; prefer a date prefix when several plans may exist, e.g. `2026-04-27-trgt-vcf-edge-cases.md` or `nextflow-cache-behavior-plan.md`.
+- **Minimum contents**:
+  - **Goal** and explicit **in/out scope**
+  - **Decisions** already made and **open questions**
+  - **Next steps** (ordered list or phased checklist)
+  - **Files, modules, or workflows** involved (enough to search the repo)
+
+## Lifecycle
+
+- **Continue the same effort**: update the existing plan file instead of adding parallel drafts.
+- **New topic**: new file under `.cursor/plans/`.
+- **Resuming work**: open or `@`-reference the relevant plan file before re-planning from scratch.
+
+Keep plans concise and actionable; avoid duplicating full chat transcripts.
