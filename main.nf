@@ -335,6 +335,23 @@ workflow {
         error "params.trgt_karyotype must be 'XX' or 'XY' (TRGT preset strings), got: ${params.trgt_karyotype}"
     }
 
+    def missing = []
+    if (!params.sample_sheet) {
+        missing << '--sample_sheet'
+    }
+    if (!params.ref_fa) {
+        missing << '--ref_fa'
+    }
+    if (!params.repeats_bed) {
+        missing << '--repeats_bed'
+    }
+    if (!params.outdir) {
+        missing << '--outdir'
+    }
+    if (missing) {
+        error "Missing required parameter(s): ${missing.join(', ')}. If you used line continuations (backslash), keep each flag on the same logical line as its value (e.g. --ref_fa /path/to/ref.fasta \\)."
+    }
+
     chroms = params.chroms.split(',').collect { "chr$it" }
     
     samples_split = Channel.fromPath(params.sample_sheet).splitCsv(header: true)
