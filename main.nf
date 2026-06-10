@@ -270,6 +270,7 @@ process trgt {
     script:
     """
     trgt genotype \
+        --threads ${task.cpus} \
         --genome $ref_fa \
         --repeats $repeats_bed \
         --reads $fc_bam \
