@@ -45,15 +45,15 @@ process rbind_allele_read_count {
     publishDir params.outdir, mode: 'copy'
 
     input:
-    path(tsv_files)
+    tuple(val(sample), path(tsv_files))
     val(out_prefix)
 
     output:
-    path("${out_prefix}.combined_allele_read_count.tsv")
+    path("${out_prefix}.${sample}.allele_read_count.tsv")
 
     script:
     """
-    rbind_df_tsvs.py ${out_prefix}.combined_allele_read_count.tsv ${tsv_files}
+    rbind_df_tsvs.py ${out_prefix}.${sample}.allele_read_count.tsv ${tsv_files}
     """
 }
 
@@ -98,8 +98,8 @@ workflow merge_and_count {
 
     rbind_allele_read_count(
         count_read_alleles.out.map{
-            meta, tsv -> tsv
-        }.collect(),
+            meta, tsv -> tuple(meta.sample, tsv)
+        }.groupTuple(),
         out_prefix
     )
 }
