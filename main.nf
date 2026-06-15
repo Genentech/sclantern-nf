@@ -294,6 +294,8 @@ process deepv {
     label "highMem"
     label "longJob"
 
+    publishDir "${params.outdir}/vcf/dv_raw", mode: 'copy', pattern: "*.vcf.gz*"
+
     container "docker://google/deepvariant:${params.deepvariant_version}"
 
     input:
