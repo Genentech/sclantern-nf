@@ -253,7 +253,9 @@ process trgt {
     label "veryParallel"
     label "highMem"
     label "longJob"
-    
+
+    publishDir "${params.outdir}/vcf/trgt_raw", mode: 'copy', pattern: "*.vcf.gz*"
+
     input:
     tuple(val(chrom),
           val(meta), path(fc_bam), path(fc_bam_bai),

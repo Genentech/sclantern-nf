@@ -2,6 +2,8 @@
 process filter_vcf {
     label "lowMem"
 
+    publishDir "${params.outdir}/vcf/${mode}_filtered", mode: 'copy', pattern: "*.filtered.gz*"
+
     input:
     val(mode)
     tuple(val(meta),
