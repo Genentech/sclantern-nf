@@ -134,6 +134,102 @@ process split_bed {
     """
 }
 
+process split_bed_chunks {
+    label "tinyMem"
+    label "shortJob"
+
+    beforeScript """
+source /apps/rocs/2024.04/x86_64/prefix/usr/share/Lmod/init/bash
+module load Micromamba
+eval "\$(micromamba shell hook --shell bash)"
+micromamba activate scrnalltpre2_trgt5
+"""
+
+    input:
+    tuple(val(chrom), path(chrom_bed))
+    val(max_loci)
+
+    output:
+    tuple(val(chrom), path("chunk.*.bed"))
+
+    script:
+    """
+    python3 -c "
+import math, sys
+
+max_loci = int(sys.argv[1])
+loci = []
+with open(sys.argv[2]) as f:
+    for line in f:
+        p = line.split('\\t')
+        loci.append((int(p[1]), int(p[2]), line))
+
+n = len(loci)
+if n == 0:
+    open('chunk.000.bed', 'w').close()
+    sys.exit(0)
+
+k = max(1, math.ceil(n / max_loci))
+
+def find_clean_splits(loci, k):
+    n = len(loci)
+    splits = []
+    for i in range(1, k):
+        approx = int(round(n / k * i))
+        lo = max(0, approx - 1000)
+        max_end = max(l[1] for l in loci[lo:approx + 1])
+        j = approx
+        while j < n and loci[j][0] <= max_end:
+            max_end = max(max_end, loci[j][1])
+            j += 1
+        if j >= n:
+            break
+        splits.append(j)
+    return splits
+
+splits = find_clean_splits(loci, k)
+bounds = [0] + splits + [n]
+
+for idx in range(len(bounds) - 1):
+    fname = f'chunk.{idx:03d}.bed'
+    with open(fname, 'w') as out:
+        for _, _, line in loci[bounds[idx]:bounds[idx + 1]]:
+            out.write(line)
+" "${max_loci}" "${chrom_bed}"
+    """
+}
+
+process concat_trgt_chunks {
+    label "lowMem"
+
+    publishDir "${params.outdir}/vcf/trgt_raw", mode: 'copy', pattern: "*.vcf.gz*"
+
+    input:
+    tuple(val(sample), val(chrom),
+          path(vcfs), path(csis),
+          path(bams), path(bais),
+          val(meta))
+
+    output:
+    tuple(val(meta),
+          path("${sample}.${chrom}.trgt.spanning.sorted.bam"),
+          path("${sample}.${chrom}.trgt.spanning.sorted.bam.bai"),
+          path("${sample}.${chrom}.trgt.sorted.vcf.gz"),
+          path("${sample}.${chrom}.trgt.sorted.vcf.gz.csi"))
+
+    script:
+    """
+    # Sort by chunk index embedded in filename as chunkNNN (zero-padded → lexicographic = numeric)
+    ls *.trgt.sorted.vcf.gz | sort > vcf_list.txt
+    bcftools concat -a -Ob -o ${sample}.${chrom}.trgt.sorted.vcf.gz -f vcf_list.txt
+    bcftools index ${sample}.${chrom}.trgt.sorted.vcf.gz
+
+    ls *.trgt.spanning.sorted.bam | sort > bam_list.txt
+    samtools cat -b bam_list.txt -o ${sample}.${chrom}.trgt.spanning.sorted.bam
+    samtools index ${sample}.${chrom}.trgt.spanning.sorted.bam
+    """
+}
+
 process run_minimap {
     label "highMem"
     label "veryParallel"
@@ -254,20 +350,19 @@ process trgt {
     label "highMem"
     label "longJob"
 
-    publishDir "${params.outdir}/vcf/trgt_raw", mode: 'copy', pattern: "*.vcf.gz*"
-
     input:
-    tuple(val(chrom),
+    tuple(val(chrom), val(chunk_idx),
           val(meta), path(fc_bam), path(fc_bam_bai),
           path(ref_fa), path(ref_faidx), path(ref_dict),
           path(repeats_bed))
 
     output:
-    tuple(val(meta),
-          path("${fc_bam.baseName}.trgt.spanning.sorted.bam"),
-          path("${fc_bam.baseName}.trgt.spanning.sorted.bam.bai"),
-          path("${fc_bam.baseName}.trgt.sorted.vcf.gz"),
-          path("${fc_bam.baseName}.trgt.sorted.vcf.gz.csi"))
+    tuple(val(meta.sample), val(chrom),
+          path("${fc_bam.baseName}.chunk${chunk_idx}.trgt.sorted.vcf.gz"),
+          path("${fc_bam.baseName}.chunk${chunk_idx}.trgt.sorted.vcf.gz.csi"),
+          path("${fc_bam.baseName}.chunk${chunk_idx}.trgt.spanning.sorted.bam"),
+          path("${fc_bam.baseName}.chunk${chunk_idx}.trgt.spanning.sorted.bam.bai"),
+          val(meta))
 
     script:
     """
@@ -279,11 +374,11 @@ process trgt {
         --karyotype ${meta.karyotype} \
         --output-prefix trgt
 
-    bcftools sort -Ob -o ${fc_bam.baseName}.trgt.sorted.vcf.gz trgt.vcf.gz
-    bcftools index ${fc_bam.baseName}.trgt.sorted.vcf.gz
+    bcftools sort -Ob -o ${fc_bam.baseName}.chunk${chunk_idx}.trgt.sorted.vcf.gz trgt.vcf.gz
+    bcftools index ${fc_bam.baseName}.chunk${chunk_idx}.trgt.sorted.vcf.gz
 
-    samtools sort -o ${fc_bam.baseName}.trgt.spanning.sorted.bam trgt.spanning.bam
-    samtools index ${fc_bam.baseName}.trgt.spanning.sorted.bam
+    samtools sort -o ${fc_bam.baseName}.chunk${chunk_idx}.trgt.spanning.sorted.bam trgt.spanning.bam
+    samtools index ${fc_bam.baseName}.chunk${chunk_idx}.trgt.spanning.sorted.bam
     """
 }
 
@@ -430,6 +525,15 @@ workflow {
 
     split_bed(params.repeats_bed, chroms)
 
+    // Split each per-chr BED into equal-loci chunks for parallelism
+    split_bed_chunks(split_bed.out, params.trgt_loci_per_chunk)
+
+    // Flatten chunks: (chrom, path) -> (chrom, chunk_idx, path) per chunk file
+    trgt_bed_chunks = split_bed_chunks.out.flatMap { chrom, chunk_beds ->
+        def beds = chunk_beds instanceof List ? chunk_beds : [chunk_beds]
+        beds.sort { it.name }.withIndex().collect { bed, idx -> tuple(chrom, idx, bed) }
+    }
+
     trgt(
         flag_correction.out.map{
             meta, bam, bai ->
@@ -437,20 +541,28 @@ workflow {
         }.combine(
             gatk_ref_dict.out,
             by: 0
-        ).combine(
-            split_bed.out,
-            by: 0
-        )
+        ).combine(trgt_bed_chunks, by: 0)
+         .map { chrom, meta, bam, bai, ref_fa, ref_faidx, ref_dict, chunk_idx, chunk_bed ->
+            tuple(chrom, chunk_idx, meta, bam, bai, ref_fa, ref_faidx, ref_dict, chunk_bed)
+        }
     )
 
-    filter_vcf_trgt("trgt", trgt.out.map{
+    // Group chunks by (sample, chrom) and concat into per-chr VCF + BAM
+    concat_trgt_chunks(
+        trgt.out.groupTuple(by: [0, 1])
+             .map { sample, chrom, vcfs, csis, bams, bais, metas ->
+                tuple(sample, chrom, vcfs, csis, bams, bais, metas[0])
+             }
+    )
+
+    filter_vcf_trgt("trgt", concat_trgt_chunks.out.map{
         meta, bam, bai, vcf, csi ->
         tuple(meta, vcf, csi)
     })
 
     merge_and_count_trgt(
         filter_vcf_trgt.out,
-        trgt.out.map{
+        concat_trgt_chunks.out.map{
             meta, bam, bai, vcf, csi ->
             tuple(meta, bam, bai)
         },
