@@ -224,8 +224,9 @@ process concat_trgt_chunks {
     bcftools concat -a -Ob -o ${sample}.${chrom}.trgt.sorted.vcf.gz -f vcf_list.txt
     bcftools index ${sample}.${chrom}.trgt.sorted.vcf.gz
 
+    # merge (not cat) to maintain coordinate sort across chunk boundaries
     ls *.trgt.spanning.sorted.bam | sort > bam_list.txt
-    samtools cat -b bam_list.txt -o ${sample}.${chrom}.trgt.spanning.sorted.bam
+    samtools merge -f -b bam_list.txt ${sample}.${chrom}.trgt.spanning.sorted.bam
     samtools index ${sample}.${chrom}.trgt.spanning.sorted.bam
     """
 }
