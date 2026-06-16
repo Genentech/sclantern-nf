@@ -2,7 +2,8 @@
 process filter_vcf {
     label "lowMem"
 
-    publishDir "${params.outdir}/vcf/${mode}_filtered", mode: 'copy', pattern: "*.filtered.gz*"
+    publishDir path: { "${params.outdir}/vcf/${task.process.endsWith('_trgt') ? 'trgt' : 'dv'}_filtered" },
+               mode: 'copy', pattern: "*.filtered.gz*"
 
     input:
     val(mode)

@@ -48,6 +48,8 @@ The repo ships `examples/sample_sheet.csv` and small test BAMs under `examples/b
 
 **DeepVariant (XY samples):** When karyotype is **`XY`**, `run_deepvariant` receives **`--haploid_contigs`** from **`params.deepvariant_haploid_contigs`** (default `chrX,chrY`). Optionally set **`params.deepvariant_par_regions_bed`** to a PAR BED path on the host to pass **`--par_regions_bed`** into DeepVariant (staging is handled by Nextflow). The DeepVariant image tag is **`params.deepvariant_version`** (default **`1.10.0`**).
 
+**Run mode:** **`--mode`** selects which downstream branches run: **`trgt`** (TRGT genotyping only), **`deepv`** (DeepVariant only), or **`both`** (default). Shared preprocess (sort/split/remap through `flag_correction`) still runs for any mode that needs it. Use **`--mode trgt -resume`** with the same `-w` work directory to re-run TRGT after tuning repeats BED or fixing TRGT failures without re-submitting DeepVariant jobs.
+
 ## Caveats
 
 Tested on small examples only; tune CPU/memory for larger runs.

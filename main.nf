@@ -435,6 +435,12 @@ workflow {
     if ( !(params.trgt_karyotype in ['XX', 'XY']) ) {
         error "params.trgt_karyotype must be 'XX' or 'XY' (TRGT preset strings), got: ${params.trgt_karyotype}"
     }
+    if ( !(params.mode in ['trgt', 'deepv', 'both']) ) {
+        error "params.mode must be 'trgt', 'deepv', or 'both', got: ${params.mode}"
+    }
+
+    def run_trgt = params.mode in ['trgt', 'both']
+    def run_deepv = params.mode in ['deepv', 'both']
 
     def missing = []
     if (!params.sample_sheet) {
@@ -524,74 +530,80 @@ workflow {
         )
     )
 
-    split_bed(params.repeats_bed, chroms)
-
-    // Split each per-chr BED into equal-loci chunks for parallelism
-    split_bed_chunks(split_bed.out, params.trgt_loci_per_chunk)
-
-    // Flatten chunks: (chrom, path) -> (chrom, chunk_idx, path) per chunk file
-    trgt_bed_chunks = split_bed_chunks.out.flatMap { chrom, chunk_beds ->
-        def beds = chunk_beds instanceof List ? chunk_beds : [chunk_beds]
-        beds.sort { it.name }.withIndex().collect { bed, idx -> tuple(chrom, idx, bed) }
+    if (run_trgt || run_deepv) {
+        split_bed(params.repeats_bed, chroms)
     }
 
-    trgt(
-        flag_correction.out.map{
-            meta, bam, bai ->
-            tuple(meta.chrom, meta, bam, bai)
-        }.combine(
-            gatk_ref_dict.out,
-            by: 0
-        ).combine(trgt_bed_chunks, by: 0)
-         .map { chrom, meta, bam, bai, ref_fa, ref_faidx, ref_dict, chunk_idx, chunk_bed ->
-            tuple(chrom, chunk_idx, meta, bam, bai, ref_fa, ref_faidx, ref_dict, chunk_bed)
+    if (run_trgt) {
+        // Split each per-chr BED into equal-loci chunks for parallelism
+        split_bed_chunks(split_bed.out, params.trgt_loci_per_chunk)
+
+        // Flatten chunks: (chrom, path) -> (chrom, chunk_idx, path) per chunk file
+        trgt_bed_chunks = split_bed_chunks.out.flatMap { chrom, chunk_beds ->
+            def beds = chunk_beds instanceof List ? chunk_beds : [chunk_beds]
+            beds.sort { it.name }.withIndex().collect { bed, idx -> tuple(chrom, idx, bed) }
         }
-    )
 
-    // Group chunks by (sample, chrom) and concat into per-chr VCF + BAM
-    concat_trgt_chunks(
-        trgt.out.groupTuple(by: [0, 1])
-             .map { sample, chrom, vcfs, csis, bams, bais, metas ->
-                tuple(sample, chrom, vcfs, csis, bams, bais, metas[0])
-             }
-    )
-
-    filter_vcf_trgt("trgt", concat_trgt_chunks.out.map{
-        meta, bam, bai, vcf, csi ->
-        tuple(meta, vcf, csi)
-    })
-
-    merge_and_count_trgt(
-        filter_vcf_trgt.out,
-        concat_trgt_chunks.out.map{
-            meta, bam, bai, vcf, csi ->
-            tuple(meta, bam, bai)
-        },
-        gatk_ref_dict.out,
-        "trgt"
-    )
-
-    deepv(
-        flag_correction.out.map{
-            meta, bam, bai ->
-            tuple(meta.chrom, meta, bam, bai)
-        }.combine(
-            gatk_ref_dict.out,
-            by: 0
-        ).combine(
-            split_bed.out,
-            by: 0
-        ).combine(
-            par_bed_for_deepv
+        trgt(
+            flag_correction.out.map{
+                meta, bam, bai ->
+                tuple(meta.chrom, meta, bam, bai)
+            }.combine(
+                gatk_ref_dict.out,
+                by: 0
+            ).combine(trgt_bed_chunks, by: 0)
+             .map { chrom, meta, bam, bai, ref_fa, ref_faidx, ref_dict, chunk_idx, chunk_bed ->
+                tuple(chrom, chunk_idx, meta, bam, bai, ref_fa, ref_faidx, ref_dict, chunk_bed)
+            }
         )
-    )
 
-    filter_vcf_deepv("dv", deepv.out)
+        // Group chunks by (sample, chrom) and concat into per-chr VCF + BAM
+        concat_trgt_chunks(
+            trgt.out.groupTuple(by: [0, 1])
+                 .map { sample, chrom, vcfs, csis, bams, bais, metas ->
+                    tuple(sample, chrom, vcfs, csis, bams, bais, metas[0])
+                 }
+        )
 
-    merge_and_count_deepv(
-        filter_vcf_deepv.out,
-        flag_correction.out,
-        gatk_ref_dict.out,
-        "deepv"
-    )
+        filter_vcf_trgt("trgt", concat_trgt_chunks.out.map{
+            meta, bam, bai, vcf, csi ->
+            tuple(meta, vcf, csi)
+        })
+
+        merge_and_count_trgt(
+            filter_vcf_trgt.out,
+            concat_trgt_chunks.out.map{
+                meta, bam, bai, vcf, csi ->
+                tuple(meta, bam, bai)
+            },
+            gatk_ref_dict.out,
+            "trgt"
+        )
+    }
+
+    if (run_deepv) {
+        deepv(
+            flag_correction.out.map{
+                meta, bam, bai ->
+                tuple(meta.chrom, meta, bam, bai)
+            }.combine(
+                gatk_ref_dict.out,
+                by: 0
+            ).combine(
+                split_bed.out,
+                by: 0
+            ).combine(
+                par_bed_for_deepv
+            )
+        )
+
+        filter_vcf_deepv("dv", deepv.out)
+
+        merge_and_count_deepv(
+            filter_vcf_deepv.out,
+            flag_correction.out,
+            gatk_ref_dict.out,
+            "deepv"
+        )
+    }
 }

@@ -60,6 +60,10 @@ Investigated 2026-06-16. See `tutorials.md#read-quality-in-mas-seq-bams` for bac
 
 ## Pipeline architecture
 
+- [x] **`--mode trgt|deepv|both`** — run TRGT branch, DeepVariant branch, or both.
+  Use `--mode trgt -resume` to re-genotype without re-submitting DV (cached preprocess reused).
+  Default is `both` (unchanged behavior when the flag is omitted).
+
 - [ ] **NXF cache backup before risky resumes** — when scratch fills mid-run, NXF writes
   incomplete/corrupt task entries into the RocksDB journal, overwriting previously good cached
   entries. The v4 run (scratch filled) corrupted the v3 cache, forcing full re-run of minimap
