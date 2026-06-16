@@ -60,10 +60,14 @@ Investigated 2026-06-16. See `tutorials.md#read-quality-in-mas-seq-bams` for bac
 
 ## Pipeline architecture
 
-- [ ] **Re-enable NXF cache for `count_read_alleles` after scratch-full recovery** —
-  The v4 run (scratch filled) corrupted the task cache journal, forcing full re-run of minimap
-  through allele_read_count. Document: scratch full = clear partial run's workdir entries or
-  reset cache before resuming to avoid silent re-runs.
+- [ ] **NXF cache backup before risky resumes** — when scratch fills mid-run, NXF writes
+  incomplete/corrupt task entries into the RocksDB journal, overwriting previously good cached
+  entries. The v4 run (scratch filled) corrupted the v3 cache, forcing full re-run of minimap
+  through allele_read_count (~3 hr lost). **Mitigation:** before resuming after a
+  scratch-full failure, either:
+  (a) `cp -r .nextflow/cache/<uuid>/db .nextflow/cache/<uuid>/db.bak` before launching, or
+  (b) `nextflow clean -f -but last` to prune stale entries first.
+  Cache DB lives at: `<workdir>/.nextflow/cache/<uuid>/db/`
 
 - [ ] **`samtools merge` for concat_trgt_chunks** — fixed in commit `026a20f` (2026-06-16).
   `samtools cat` produced unsorted spanning BAMs at chunk boundaries; replaced with
