@@ -33,7 +33,7 @@ examples/
   sample_sheet.csv        Two male HCT116 samples (cells, nuclei)
   bam/                    Small test BAMs (~4 MB each, chrX+chrY reads)
   output/                 Expected pipeline outputs
-environment_trgt5.yaml    Conda env spec (active env: scrnalltpre2_trgt5)
+environment.yaml    Conda env spec (see Environment setup below)
 ```
 
 ## Pipeline flow
@@ -48,30 +48,53 @@ environment_trgt5.yaml    Conda env spec (active env: scrnalltpre2_trgt5)
 8. **TRGT branch**: split BED into chunks -> TRGT genotype -> concat chunks -> filter VCF -> merge + allele count
 9. **DeepVariant branch**: per-chr DeepVariant -> filter VCF -> merge + allele count
 
-Steps 8-9 are controlled by `--mode trgt|deepv|both` (default: both).
+Steps 8-9 are controlled by `--runTrgt` and `--runDeepv` (both default to true). Set either to false to skip that branch.
+
+## Environment setup
+
+```bash
+conda create -n sclantern_nf
+conda activate sclantern_nf
+mamba install "python>=3.10" samtools minimap2 bcftools tabix biopython numpy pandas pysam gatk4 trgt=5
+```
+
+Nextflow must be installed separately.
 
 ## Running
 
 ```bash
-# Conda env
-conda activate scrnalltpre2_trgt5
+conda activate sclantern_nf
 
-# Example run
+# HPC (SLURM)
 nextflow run main.nf -profile shpc -resume \
-  -w "${SCRATCH:-$PWD}/nxf-work" \
+  -w ~/scratch/sclantern/work \
   --sample_sheet examples/sample_sheet.csv \
   --ref_fa /path/to/GRCh38.fasta \
   --repeats_bed /path/to/platinumTRs-v1.0.trgt.bed \
-  --outdir examples/output
+  --outdir ~/scratch/sclantern/example_output
+
+# Local (preprocessing only, reduced resources)
+nextflow run main.nf -profile local -resume \
+  -w ~/scratch/sclantern/work \
+  --sample_sheet examples/sample_sheet.csv \
+  --ref_fa ~/data/taol9/mas/singularity/reference/GRCh38_no_alt_analysis_set.fasta \
+  --outdir ~/scratch/sclantern/example_output \
+  --runTrgt false --runDeepv false \
+  --veryParallelCores 9 --highMem 32G
 ```
 
+Adjust `--veryParallelCores` and `--highMem` to fit your machine.
+
 Sample sheet: CSV with columns `sample_name`, `path`, `gender` (male/female, maps to XY/XX karyotype).
+
+Clean the work directory after a successful run with `nextflow clean -f` (or `nextflow clean -f -but last` to keep the most recent cache for `-resume`).
 
 ## Key params (nextflow.config)
 
 | Param | Default | Purpose |
 |-------|---------|---------|
-| `mode` | `both` | `trgt`, `deepv`, or `both` |
+| `runTrgt` | `true` | Enable TRGT variant calling branch |
+| `runDeepv` | `true` | Enable DeepVariant variant calling branch |
 | `chroms` | `1,...,22,X,Y` | Chromosomes to process |
 | `trgt_karyotype` | `XX` | Fallback karyotype when gender column is empty |
 | `trgt_loci_per_chunk` | `500000` | BED loci per TRGT chunk (parallelism tuning) |
@@ -104,9 +127,8 @@ Processes are tagged with resource labels defined in nextflow.config:
 ## Working with the code
 
 - Test changes with the example data: `examples/sample_sheet.csv` with the two small BAMs
-- Use `--mode trgt` or `--mode deepv` to test only one branch
+- Use `--runTrgt false` or `--runDeepv false` to skip a branch; set both to false for preprocessing only
 - Use `-resume` to reuse cached preprocessing when iterating on downstream steps
-- The `trgt` process requires the `scrnalltpre2_trgt5` conda env (activated via `beforeScript`)
 - DeepVariant requires Singularity to pull its Docker container
 
 ## Caveats

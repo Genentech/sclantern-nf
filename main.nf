@@ -435,12 +435,9 @@ workflow {
     if ( !(params.trgt_karyotype in ['XX', 'XY']) ) {
         error "params.trgt_karyotype must be 'XX' or 'XY' (TRGT preset strings), got: ${params.trgt_karyotype}"
     }
-    if ( !(params.mode in ['trgt', 'deepv', 'both']) ) {
-        error "params.mode must be 'trgt', 'deepv', or 'both', got: ${params.mode}"
-    }
 
-    def run_trgt = params.mode in ['trgt', 'both']
-    def run_deepv = params.mode in ['deepv', 'both']
+    def run_trgt = params.runTrgt.toString().toBoolean()
+    def run_deepv = params.runDeepv.toString().toBoolean()
 
     def missing = []
     if (!params.sample_sheet) {
@@ -449,14 +446,14 @@ workflow {
     if (!params.ref_fa) {
         missing << '--ref_fa'
     }
-    if (!params.repeats_bed) {
-        missing << '--repeats_bed'
-    }
     if (!params.outdir) {
         missing << '--outdir'
     }
     if (missing) {
         error "Missing required parameter(s): ${missing.join(', ')}. If you used line continuations (backslash), keep each flag on the same logical line as its value (e.g. --ref_fa /path/to/ref.fasta \\)."
+    }
+    if ((run_trgt || run_deepv) && !params.repeats_bed) {
+        error "Missing --repeats_bed (required when --runTrgt or --runDeepv is enabled)."
     }
 
     chroms = params.chroms.split(',').collect { "chr$it" }
