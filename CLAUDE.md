@@ -2,11 +2,12 @@
 
 ## What this is
 
-Nextflow pipeline for single-cell and bulk tandem-repeat genotyping from PacBio long-read sequencing data. Three variant-calling branches:
+Nextflow pipeline for single-cell and bulk tandem-repeat genotyping from PacBio long-read sequencing data. Four variant-calling branches:
 
 - **TRGT v5** — specialized tandem-repeat genotyper
 - **DeepVariant v1.10.0** — general-purpose variant caller (runs in Docker/Singularity container)
 - **bcftools mpileup/call** — flexible caller for rare/somatic variant detection (uses ploidy trick for sub-1% MAF sensitivity)
+- **LoFreq** — somatic variant caller with statistical model for low-frequency variants (Bonferroni-corrected p-values, strand bias FDR)
 
 Input: PacBio MAS-seq/Kinnex BAMs aligned with pbmm2, with cell barcodes (CB) and UMI (XM) tags.
 Output: filtered VCFs, flag-corrected BAMs, and per-cell allele read-count matrices (cell x variant TSVs).
@@ -18,7 +19,7 @@ main.nf                   Main pipeline (all processes + workflow block)
 nextflow.config           Params, resource labels, SLURM profiles
 modules/
   samtools_sort_index.nf  Reusable sort+index (included twice as sort_index_orig, sort_index_remapped)
-  filter_vcf.nf           VCF quality filtering (mode: trgt, dv, or bcftools)
+  filter_vcf.nf           VCF quality filtering (mode: trgt, dv, bcftools, or lofreq)
 workflows/
   merge_and_count.nf      Merge per-chr VCFs, count allele reads, produce per-sample TSVs
 bin/
@@ -26,7 +27,8 @@ bin/
   bam_for_cv.py           Tag reads with CB/UMI in qname for variant calling
   read_name_tag.py        Helper: embed BAM tags into read qnames
   flagCorrection.py       Restore original flags after GATK SplitNCigarReads
-  vcf_filter.py           TRGT, DeepVariant, and bcftools VCF record filtering
+  vcf_filter.py           TRGT, DeepVariant, bcftools, and LoFreq VCF record filtering
+  lofreq_add_sample.py    Convert LoFreq INFO-only VCF to standard single-sample VCF
   rbind_df_tsvs.py        Concatenate per-chromosome allele count TSVs
 assets/
   NO_PAR.bed              Empty placeholder PAR BED for DeepVariant
@@ -49,15 +51,16 @@ environment.yaml    Conda env spec (see Environment setup below)
 8. **TRGT branch**: split BED into chunks -> TRGT genotype -> concat chunks -> filter VCF -> merge + allele count
 9. **DeepVariant branch**: per-chr DeepVariant -> filter VCF -> merge + allele count
 10. **bcftools branch**: per-chr bcftools mpileup/call (ploidy trick for rare variants) -> filter VCF -> merge + allele count
+11. **LoFreq branch**: per-chr lofreq indelqual + lofreq call (statistical model for rare variants) -> filter VCF (passthrough) -> merge + allele count
 
-Steps 8-10 are controlled by `--runTrgt`, `--runDeepv`, and `--runBcftools`. TRGT and DeepVariant default to true; bcftools defaults to false. Set any to false to skip that branch. The bcftools branch does not require `--repeats_bed`.
+Steps 8-11 are controlled by `--runTrgt`, `--runDeepv`, `--runBcftools`, and `--runLofreq`. TRGT and DeepVariant default to true; bcftools and LoFreq default to false. Set any to false to skip that branch. The bcftools and LoFreq branches do not require `--repeats_bed`.
 
 ## Environment setup
 
 ```bash
 conda create -n sclantern_nf
 conda activate sclantern_nf
-mamba install "python>=3.10" samtools minimap2 bcftools tabix biopython numpy pandas pysam gatk4 trgt=5
+mamba install "python>=3.10" samtools minimap2 bcftools tabix biopython numpy pandas pysam gatk4 trgt=5 lofreq
 ```
 
 Nextflow must be installed separately.
@@ -98,6 +101,7 @@ Clean the work directory after a successful run with `nextflow clean -f` (or `ne
 | `runTrgt` | `true` | Enable TRGT variant calling branch |
 | `runDeepv` | `true` | Enable DeepVariant variant calling branch |
 | `runBcftools` | `false` | Enable bcftools mpileup/call variant calling branch |
+| `runLofreq` | `false` | Enable LoFreq variant calling branch (statistical model, no manual thresholds) |
 | `chroms` | `1,...,22,X,Y` | Chromosomes to process |
 | `trgt_karyotype` | `XX` | Fallback karyotype when gender column is empty |
 | `trgt_loci_per_chunk` | `500000` | BED loci per TRGT chunk (parallelism tuning) |
@@ -107,6 +111,9 @@ Clean the work directory after a successful run with `nextflow clean -f` (or `ne
 | `bcftools_ploidy` | `100` | Ploidy trick for rare variant sensitivity (100 ≈ 1% MAF) |
 | `bcftools_min_alt_count` | `3` | Min alt allele supporting reads (VCF filter) |
 | `bcftools_min_alt_fraction` | `0.01` | Min alt allele fraction (VCF filter) |
+| `lofreq_min_bq` | `6` | LoFreq min base quality (`-q`/`--min-bq`) |
+| `lofreq_min_mq` | `0` | LoFreq min mapping quality (`-m`/`--min-mq`) |
+| `lofreq_filter_large_ins` | `true` | Filter reads with >100bp insertions before LoFreq (workaround for [CSB5/lofreq#158](https://github.com/CSB5/lofreq/issues/158)) |
 
 ## Profiles
 
@@ -133,8 +140,9 @@ Processes are tagged with resource labels defined in nextflow.config:
 ## Working with the code
 
 - Test changes with the example data: `examples/sample_sheet.csv` with the two small BAMs
-- Use `--runTrgt false`, `--runDeepv false`, or `--runBcftools false` to skip a branch; set all to false for preprocessing only
+- Use `--runTrgt false`, `--runDeepv false`, `--runBcftools false`, or `--runLofreq false` to skip a branch; set all to false for preprocessing only
 - Use `--runBcftools true` to enable rare variant calling; adjust `--bcftools_ploidy` for MAF sensitivity (100 ≈ 1%, 1000 ≈ 0.1% but slower)
+- Use `--runLofreq true` to enable LoFreq rare variant calling; LoFreq uses its own statistical model (Bonferroni-corrected p-values) with no manual count/fraction thresholds
 - Use `-resume` to reuse cached preprocessing when iterating on downstream steps
 - DeepVariant requires Singularity to pull its Docker container
 

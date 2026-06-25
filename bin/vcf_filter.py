@@ -234,12 +234,24 @@ def bcftools_vcf_filter(
     return out_list
 
 
+def lofreq_vcf_filter(vcf_file: str, out_file: str) -> list[Any]:
+    """Passthrough filter for LoFreq — trusts LoFreq's built-in statistical filtering."""
+    vcf = pysam.VariantFile(vcf_file, "r")
+    out = pysam.VariantFile(out_file, "wb", header=vcf.header)
+
+    out_list = []
+    for record in vcf:
+        out_list.append(record)
+        out.write(record)
+    return out_list
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Filter TRGT VCF entries before variant calling")
     parser.add_argument("--in_vcf", required=True, help="Path to original VCF")
     parser.add_argument("--out_vcf", required=True, help="Path to filtered VCF")
-    parser.add_argument("--mode", required=True, choices=("dv", "trgt", "bcftools"),
-                        help="Variant caller mode: dv (DeepVariant), trgt, or bcftools")
+    parser.add_argument("--mode", required=True, choices=("dv", "trgt", "bcftools", "lofreq"),
+                        help="Variant caller mode: dv (DeepVariant), trgt, bcftools, or lofreq")
     parser.add_argument(
         "--karyotype",
         default="XX",
@@ -262,6 +274,8 @@ def main() -> None:
             min_alt_count=args.min_alt_count,
             min_alt_fraction=args.min_alt_fraction,
         )
+    elif args.mode == "lofreq":
+        lofreq_vcf_filter(args.in_vcf, args.out_vcf)
 
 if __name__ == "__main__":
     main()

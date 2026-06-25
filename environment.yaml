@@ -14,3 +14,4 @@ dependencies:
   - pysam
   - gatk4
   - trgt=5
+  - lofreq

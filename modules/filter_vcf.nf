@@ -17,7 +17,7 @@ process filter_vcf {
 
     script:
     def karyotype_arg = (mode != 'trgt') ? "--karyotype ${meta.karyotype}" : ''
-    def bcftools_filter_args = (mode == 'bcftools')
+    def extra_filter_args = (mode == 'bcftools')
         ? "--min-alt-count ${params.bcftools_min_alt_count} --min-alt-fraction ${params.bcftools_min_alt_fraction}"
         : ''
     """
@@ -26,7 +26,7 @@ process filter_vcf {
         --out_vcf tmp.vcf \
         --mode $mode \
         $karyotype_arg \
-        $bcftools_filter_args
+        $extra_filter_args
 
     bcftools view tmp.vcf -Oz -o ${in_vcf.baseName}.filtered.gz
     bcftools index ${in_vcf.baseName}.filtered.gz

@@ -462,6 +462,65 @@ process bcftools_call {
     """
 }
 
+process lofreq_call {
+    label "parallel"
+    label "midMem"
+
+    publishDir "${params.outdir}/vcf/lofreq_raw", mode: 'copy', pattern: "*.vcf.gz*"
+
+    input:
+    tuple(val(chrom),
+          val(meta), path(fc_bam), path(fc_bam_bai),
+          path(ref_fa), path(ref_faidx), path(ref_dict))
+
+    output:
+    tuple(val(meta),
+          path("${fc_bam.baseName}.lofreq.vcf.gz"),
+          path("${fc_bam.baseName}.lofreq.vcf.gz.csi"))
+
+    script:
+    // Workaround for LoFreq 2.1.5 buffer overflow bug (CSB5/lofreq#158):
+    // reads with very large insertions (>100bp) crash lofreq call after
+    // indelqual preprocessing. Disable with --lofreq_filter_large_ins false
+    // once the bug is fixed upstream.
+    def filter_large_ins = params.lofreq_filter_large_ins.toString().toBoolean()
+    def call_bam = filter_large_ins ? 'indelqual.filtered.bam' : 'indelqual.bam'
+    """
+    lofreq indelqual --dindel -f $ref_fa -o indelqual.bam $fc_bam
+    samtools index indelqual.bam
+
+    if ${filter_large_ins}; then
+        python3 -c "
+import re, pysam
+bam_in = pysam.AlignmentFile('indelqual.bam', 'rb')
+bam_out = pysam.AlignmentFile('indelqual.filtered.bam', 'wb', template=bam_in)
+for read in bam_in:
+    cigar = read.cigarstring or ''
+    max_ins = max((int(x) for x in re.findall(r'(\\d+)I', cigar)), default=0)
+    if max_ins <= 100:
+        bam_out.write(read)
+bam_in.close()
+bam_out.close()
+"
+        samtools index indelqual.filtered.bam
+    fi
+
+    lofreq call \
+        -f $ref_fa \
+        -B \
+        --call-indels \
+        -m ${params.lofreq_min_mq} \
+        -q ${params.lofreq_min_bq} \
+        -o raw.vcf \
+        $call_bam
+
+    lofreq_add_sample.py raw.vcf ${meta.sample} with_sample.vcf
+    bgzip with_sample.vcf
+    mv with_sample.vcf.gz ${fc_bam.baseName}.lofreq.vcf.gz
+    bcftools index ${fc_bam.baseName}.lofreq.vcf.gz
+    """
+}
+
 include { filter_vcf as filter_vcf_trgt } from './modules/filter_vcf.nf'
 include { filter_vcf as filter_vcf_deepv } from './modules/filter_vcf.nf'
 include { filter_vcf as filter_vcf_bcftools } from './modules/filter_vcf.nf'
@@ -472,6 +531,10 @@ include {merge_and_count as merge_and_count_deepv} from "./workflows/merge_and_c
 
 include {merge_and_count as merge_and_count_bcftools} from "./workflows/merge_and_count.nf"
 
+include { filter_vcf as filter_vcf_lofreq } from './modules/filter_vcf.nf'
+
+include {merge_and_count as merge_and_count_lofreq} from "./workflows/merge_and_count.nf"
+
 workflow {
     if ( !(params.trgt_karyotype in ['XX', 'XY']) ) {
         error "params.trgt_karyotype must be 'XX' or 'XY' (TRGT preset strings), got: ${params.trgt_karyotype}"
@@ -480,6 +543,7 @@ workflow {
     def run_trgt = params.runTrgt.toString().toBoolean()
     def run_deepv = params.runDeepv.toString().toBoolean()
     def run_bcftools = params.runBcftools.toString().toBoolean()
+    def run_lofreq = params.runLofreq.toString().toBoolean()
 
     def missing = []
     if (!params.sample_sheet) {
@@ -664,6 +728,27 @@ workflow {
             flag_correction.out,
             gatk_ref_dict.out,
             "bcftools"
+        )
+    }
+
+    if (run_lofreq) {
+        lofreq_call(
+            flag_correction.out.map{
+                meta, bam, bai ->
+                tuple(meta.chrom, meta, bam, bai)
+            }.combine(
+                gatk_ref_dict.out,
+                by: 0
+            )
+        )
+
+        filter_vcf_lofreq("lofreq", lofreq_call.out)
+
+        merge_and_count_lofreq(
+            filter_vcf_lofreq.out,
+            flag_correction.out,
+            gatk_ref_dict.out,
+            "lofreq"
         )
     }
 }
