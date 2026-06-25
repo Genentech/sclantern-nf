@@ -2,7 +2,7 @@
 process filter_vcf {
     label "lowMem"
 
-    publishDir path: { "${params.outdir}/vcf/${task.process.endsWith('_trgt') ? 'trgt' : 'dv'}_filtered" },
+    publishDir path: { "${params.outdir}/vcf/${mode}_filtered" },
                mode: 'copy', pattern: "*.filtered.gz*"
 
     input:
@@ -16,13 +16,17 @@ process filter_vcf {
           path("${in_vcf.baseName}.filtered.gz.csi"))
 
     script:
-    def dv_karyotype_arg = (mode == 'dv') ? "--karyotype ${meta.karyotype}" : ''
+    def karyotype_arg = (mode != 'trgt') ? "--karyotype ${meta.karyotype}" : ''
+    def bcftools_filter_args = (mode == 'bcftools')
+        ? "--min-alt-count ${params.bcftools_min_alt_count} --min-alt-fraction ${params.bcftools_min_alt_fraction}"
+        : ''
     """
     vcf_filter.py \
         --in_vcf $in_vcf \
         --out_vcf tmp.vcf \
         --mode $mode \
-        $dv_karyotype_arg
+        $karyotype_arg \
+        $bcftools_filter_args
 
     bcftools view tmp.vcf -Oz -o ${in_vcf.baseName}.filtered.gz
     bcftools index ${in_vcf.baseName}.filtered.gz

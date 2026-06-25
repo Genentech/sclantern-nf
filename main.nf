@@ -424,12 +424,53 @@ process deepv {
     """
 }
 
+process bcftools_call {
+    label "parallel"
+    label "lowMem"
+
+    publishDir "${params.outdir}/vcf/bcftools_raw", mode: 'copy', pattern: "*.vcf.gz*"
+
+    input:
+    tuple(val(chrom),
+          val(meta), path(fc_bam), path(fc_bam_bai),
+          path(ref_fa), path(ref_faidx), path(ref_dict))
+
+    output:
+    tuple(val(meta),
+          path("${fc_bam.baseName}.bcftools.vcf.gz"),
+          path("${fc_bam.baseName}.bcftools.vcf.gz.csi"))
+
+    script:
+    """
+    echo "* * * * ${params.bcftools_ploidy}" > ploidy.txt
+
+    bcftools mpileup \
+        -f $ref_fa \
+        -B \
+        -q ${params.bcftools_min_mq} \
+        -Q ${params.bcftools_min_bq} \
+        -d ${params.bcftools_max_depth} \
+        -a "AD,ADF,ADR,DP,SP" \
+        --threads $task.cpus \
+        $fc_bam \
+    | bcftools call \
+        -m \
+        --ploidy-file ploidy.txt \
+        -Oz -o ${fc_bam.baseName}.bcftools.vcf.gz
+
+    bcftools index ${fc_bam.baseName}.bcftools.vcf.gz
+    """
+}
+
 include { filter_vcf as filter_vcf_trgt } from './modules/filter_vcf.nf'
 include { filter_vcf as filter_vcf_deepv } from './modules/filter_vcf.nf'
+include { filter_vcf as filter_vcf_bcftools } from './modules/filter_vcf.nf'
 
 include {merge_and_count as merge_and_count_trgt} from "./workflows/merge_and_count.nf"
 
 include {merge_and_count as merge_and_count_deepv} from "./workflows/merge_and_count.nf"
+
+include {merge_and_count as merge_and_count_bcftools} from "./workflows/merge_and_count.nf"
 
 workflow {
     if ( !(params.trgt_karyotype in ['XX', 'XY']) ) {
@@ -438,6 +479,7 @@ workflow {
 
     def run_trgt = params.runTrgt.toString().toBoolean()
     def run_deepv = params.runDeepv.toString().toBoolean()
+    def run_bcftools = params.runBcftools.toString().toBoolean()
 
     def missing = []
     if (!params.sample_sheet) {
@@ -601,6 +643,27 @@ workflow {
             flag_correction.out,
             gatk_ref_dict.out,
             "deepv"
+        )
+    }
+
+    if (run_bcftools) {
+        bcftools_call(
+            flag_correction.out.map{
+                meta, bam, bai ->
+                tuple(meta.chrom, meta, bam, bai)
+            }.combine(
+                gatk_ref_dict.out,
+                by: 0
+            )
+        )
+
+        filter_vcf_bcftools("bcftools", bcftools_call.out)
+
+        merge_and_count_bcftools(
+            filter_vcf_bcftools.out,
+            flag_correction.out,
+            gatk_ref_dict.out,
+            "bcftools"
         )
     }
 }

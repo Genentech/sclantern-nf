@@ -2,10 +2,11 @@
 
 ## What this is
 
-Nextflow pipeline for single-cell and bulk tandem-repeat genotyping from PacBio long-read sequencing data. Two variant-calling branches:
+Nextflow pipeline for single-cell and bulk tandem-repeat genotyping from PacBio long-read sequencing data. Three variant-calling branches:
 
 - **TRGT v5** — specialized tandem-repeat genotyper
 - **DeepVariant v1.10.0** — general-purpose variant caller (runs in Docker/Singularity container)
+- **bcftools mpileup/call** — flexible caller for rare/somatic variant detection (uses ploidy trick for sub-1% MAF sensitivity)
 
 Input: PacBio MAS-seq/Kinnex BAMs aligned with pbmm2, with cell barcodes (CB) and UMI (XM) tags.
 Output: filtered VCFs, flag-corrected BAMs, and per-cell allele read-count matrices (cell x variant TSVs).
@@ -17,7 +18,7 @@ main.nf                   Main pipeline (all processes + workflow block)
 nextflow.config           Params, resource labels, SLURM profiles
 modules/
   samtools_sort_index.nf  Reusable sort+index (included twice as sort_index_orig, sort_index_remapped)
-  filter_vcf.nf           VCF quality filtering (mode: trgt or dv)
+  filter_vcf.nf           VCF quality filtering (mode: trgt, dv, or bcftools)
 workflows/
   merge_and_count.nf      Merge per-chr VCFs, count allele reads, produce per-sample TSVs
 bin/
@@ -25,7 +26,7 @@ bin/
   bam_for_cv.py           Tag reads with CB/UMI in qname for variant calling
   read_name_tag.py        Helper: embed BAM tags into read qnames
   flagCorrection.py       Restore original flags after GATK SplitNCigarReads
-  vcf_filter.py           TRGT and DeepVariant VCF record filtering
+  vcf_filter.py           TRGT, DeepVariant, and bcftools VCF record filtering
   rbind_df_tsvs.py        Concatenate per-chromosome allele count TSVs
 assets/
   NO_PAR.bed              Empty placeholder PAR BED for DeepVariant
@@ -47,8 +48,9 @@ environment.yaml    Conda env spec (see Environment setup below)
 7. Merge flag-corrected BAMs per sample (published output)
 8. **TRGT branch**: split BED into chunks -> TRGT genotype -> concat chunks -> filter VCF -> merge + allele count
 9. **DeepVariant branch**: per-chr DeepVariant -> filter VCF -> merge + allele count
+10. **bcftools branch**: per-chr bcftools mpileup/call (ploidy trick for rare variants) -> filter VCF -> merge + allele count
 
-Steps 8-9 are controlled by `--runTrgt` and `--runDeepv` (both default to true). Set either to false to skip that branch.
+Steps 8-10 are controlled by `--runTrgt`, `--runDeepv`, and `--runBcftools`. TRGT and DeepVariant default to true; bcftools defaults to false. Set any to false to skip that branch. The bcftools branch does not require `--repeats_bed`.
 
 ## Environment setup
 
@@ -95,12 +97,16 @@ Clean the work directory after a successful run with `nextflow clean -f` (or `ne
 |-------|---------|---------|
 | `runTrgt` | `true` | Enable TRGT variant calling branch |
 | `runDeepv` | `true` | Enable DeepVariant variant calling branch |
+| `runBcftools` | `false` | Enable bcftools mpileup/call variant calling branch |
 | `chroms` | `1,...,22,X,Y` | Chromosomes to process |
 | `trgt_karyotype` | `XX` | Fallback karyotype when gender column is empty |
 | `trgt_loci_per_chunk` | `500000` | BED loci per TRGT chunk (parallelism tuning) |
 | `deepvariant_version` | `1.10.0` | DeepVariant Docker image tag |
 | `deepvariant_haploid_contigs` | `chrX,chrY` | Passed to DV for XY samples |
 | `deepvariant_par_regions_bed` | `null` | Optional PAR BED for DeepVariant |
+| `bcftools_ploidy` | `100` | Ploidy trick for rare variant sensitivity (100 ≈ 1% MAF) |
+| `bcftools_min_alt_count` | `3` | Min alt allele supporting reads (VCF filter) |
+| `bcftools_min_alt_fraction` | `0.01` | Min alt allele fraction (VCF filter) |
 
 ## Profiles
 
@@ -127,7 +133,8 @@ Processes are tagged with resource labels defined in nextflow.config:
 ## Working with the code
 
 - Test changes with the example data: `examples/sample_sheet.csv` with the two small BAMs
-- Use `--runTrgt false` or `--runDeepv false` to skip a branch; set both to false for preprocessing only
+- Use `--runTrgt false`, `--runDeepv false`, or `--runBcftools false` to skip a branch; set all to false for preprocessing only
+- Use `--runBcftools true` to enable rare variant calling; adjust `--bcftools_ploidy` for MAF sensitivity (100 ≈ 1%, 1000 ≈ 0.1% but slower)
 - Use `-resume` to reuse cached preprocessing when iterating on downstream steps
 - DeepVariant requires Singularity to pull its Docker container
 

@@ -171,25 +171,97 @@ def DV_vcf_filter(
     #pysam.tabix_index(out_file, preset="vcf", force=True)
     return(out_list)
 
+def bcftools_record_filter(
+    record: Any,
+    qual: float = 10,
+    depth: int = 10,
+    min_alt_count: int = 3,
+    min_alt_fraction: float = 0.01,
+) -> bool:
+    """Filter bcftools call records for rare somatic variant detection.
+
+    Unlike DV/TRGT filters, does not require heterozygosity — designed for
+    low-frequency variants detected via the ploidy trick.
+    """
+    coverage = get_format(record, "DP")
+    if coverage is None or coverage < depth:
+        return False
+
+    if record.qual is not None and record.qual < qual:
+        return False
+
+    genotype = get_format(record, "GT")
+    if genotype[0] is None:
+        return False
+
+    ad = get_format(record, "AD")
+    if ad is None:
+        return False
+
+    total_depth = sum(a for a in ad if a is not None)
+    if total_depth == 0:
+        return False
+
+    for alt_count in ad[1:]:
+        if alt_count is not None and alt_count >= min_alt_count:
+            if alt_count / total_depth >= min_alt_fraction:
+                return True
+
+    return False
+
+
+def bcftools_vcf_filter(
+    vcf_file: str,
+    out_file: str,
+    qual: float = 10,
+    depth: int = 10,
+    min_alt_count: int = 3,
+    min_alt_fraction: float = 0.01,
+) -> list[Any]:
+    vcf = pysam.VariantFile(vcf_file, "r")
+    out = pysam.VariantFile(out_file, "wb", header=vcf.header)
+
+    out_list = []
+
+    for record in vcf:
+        if bcftools_record_filter(
+            record, qual, depth,
+            min_alt_count=min_alt_count,
+            min_alt_fraction=min_alt_fraction,
+        ):
+            out_list.append(record)
+            out.write(record)
+    return out_list
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Filter TRGT VCF entries before variant calling")
     parser.add_argument("--in_vcf", required=True, help="Path to original VCF")
     parser.add_argument("--out_vcf", required=True, help="Path to filtered VCF")
-    parser.add_argument("--mode", required=True, help="Either dv (for deepvariant) or trgt")
+    parser.add_argument("--mode", required=True, choices=("dv", "trgt", "bcftools"),
+                        help="Variant caller mode: dv (DeepVariant), trgt, or bcftools")
     parser.add_argument(
         "--karyotype",
         default="XX",
         choices=("XX", "XY"),
-        help="Sample karyotype (dv mode only); XY enables haploid-style chrX/chrY filtering",
+        help="Sample karyotype (dv/bcftools modes); XY enables haploid-style chrX/chrY filtering for dv",
     )
+    parser.add_argument("--min-alt-count", type=int, default=3,
+                        help="bcftools mode: minimum alt allele read count")
+    parser.add_argument("--min-alt-fraction", type=float, default=0.01,
+                        help="bcftools mode: minimum alt allele fraction")
     args = parser.parse_args()
 
     if args.mode == "dv":
         DV_vcf_filter(args.in_vcf, args.out_vcf, karyotype=args.karyotype)
     elif args.mode == "trgt":
         TRGT_vcf_filter(args.in_vcf, args.out_vcf)
-    else:
-        raise ValueError(f"Unrecognized mode {args.mode}: must be one of dv, trgt")
+    elif args.mode == "bcftools":
+        bcftools_vcf_filter(
+            args.in_vcf, args.out_vcf,
+            min_alt_count=args.min_alt_count,
+            min_alt_fraction=args.min_alt_fraction,
+        )
 
 if __name__ == "__main__":
     main()
