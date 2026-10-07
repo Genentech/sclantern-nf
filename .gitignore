@@ -9,3 +9,6 @@ work/
 
 # Trace output (regenerated each run; path matches nextflow.config trace.file)
 examples/output/pipeline_trace.txt
+
+.cursor/
+CLAUDE.md
