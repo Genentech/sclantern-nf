@@ -138,13 +138,6 @@ process split_bed_chunks {
     label "tinyMem"
     label "shortJob"
 
-    beforeScript """
-source /apps/rocs/2024.04/x86_64/prefix/usr/share/Lmod/init/bash
-module load Micromamba
-eval "\$(micromamba shell hook --shell bash)"
-micromamba activate scrnalltpre2_trgt5
-"""
-
     input:
     tuple(val(chrom), path(chrom_bed))
     val(max_loci)
