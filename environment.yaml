@@ -7,6 +7,7 @@ dependencies:
   - samtools
   - minimap2
   - bcftools
+  - vcflib
   - tabix
   - biopython
   - numpy

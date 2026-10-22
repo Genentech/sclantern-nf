@@ -195,7 +195,7 @@ for idx in range(len(bounds) - 1):
 process concat_trgt_chunks {
     label "lowMem"
 
-    publishDir "${params.outdir}/vcf/trgt_raw", mode: 'copy', pattern: "*.vcf.gz*"
+    //publishDir "${params.outdir}/vcf/trgt_raw", mode: 'copy', pattern: "*.vcf.gz*"
 
     input:
     tuple(val(sample), val(chrom),
@@ -383,7 +383,7 @@ process deepv {
     label "highMem"
     label "longJob"
 
-    publishDir "${params.outdir}/vcf/dv_raw", mode: 'copy', pattern: "*.vcf.gz*"
+    //publishDir "${params.outdir}/vcf/dv_raw", mode: 'copy', pattern: "*.vcf.gz*"
 
     container "docker://google/deepvariant:${params.deepvariant_version}"
 
@@ -421,7 +421,7 @@ process bcftools_call {
     label "parallel"
     label "lowMem"
 
-    publishDir "${params.outdir}/vcf/bcftools_raw", mode: 'copy', pattern: "*.vcf.gz*"
+    //publishDir "${params.outdir}/vcf/bcftools_raw", mode: 'copy', pattern: "*.vcf.gz*"
 
     input:
     tuple(val(chrom),
@@ -459,7 +459,7 @@ process lofreq_call {
     label "parallel"
     label "midMem"
 
-    publishDir "${params.outdir}/vcf/lofreq_raw", mode: 'copy', pattern: "*.vcf.gz*"
+    //publishDir "${params.outdir}/vcf/lofreq_raw", mode: 'copy', pattern: "*.vcf.gz*"
 
     input:
     tuple(val(chrom),
@@ -518,15 +518,9 @@ include { filter_vcf as filter_vcf_trgt } from './modules/filter_vcf.nf'
 include { filter_vcf as filter_vcf_deepv } from './modules/filter_vcf.nf'
 include { filter_vcf as filter_vcf_bcftools } from './modules/filter_vcf.nf'
 
-include {merge_and_count as merge_and_count_trgt} from "./workflows/merge_and_count.nf"
-
-include {merge_and_count as merge_and_count_deepv} from "./workflows/merge_and_count.nf"
-
-include {merge_and_count as merge_and_count_bcftools} from "./workflows/merge_and_count.nf"
-
 include { filter_vcf as filter_vcf_lofreq } from './modules/filter_vcf.nf'
 
-include {merge_and_count as merge_and_count_lofreq} from "./workflows/merge_and_count.nf"
+include { merge_and_count } from "./workflows/merge_and_count.nf"
 
 workflow {
     if ( !(params.trgt_karyotype in ['XX', 'XY']) ) {
@@ -537,6 +531,7 @@ workflow {
     def run_deepv = params.runDeepv.toString().toBoolean()
     def run_bcftools = params.runBcftools.toString().toBoolean()
     def run_lofreq = params.runLofreq.toString().toBoolean()
+    all_filtered_vcfs = Channel.empty()
 
     def missing = []
     if (!params.sample_sheet) {
@@ -666,15 +661,7 @@ workflow {
             tuple(meta, vcf, csi)
         })
 
-        merge_and_count_trgt(
-            filter_vcf_trgt.out,
-            concat_trgt_chunks.out.map{
-                meta, bam, bai, vcf, csi ->
-                tuple(meta, bam, bai)
-            },
-            gatk_ref_dict.out,
-            "trgt"
-        )
+        all_filtered_vcfs = all_filtered_vcfs.mix(filter_vcf_trgt.out)
     }
 
     if (run_deepv) {
@@ -695,12 +682,7 @@ workflow {
 
         filter_vcf_deepv("dv", deepv.out)
 
-        merge_and_count_deepv(
-            filter_vcf_deepv.out,
-            flag_correction.out,
-            gatk_ref_dict.out,
-            "deepv"
-        )
+        all_filtered_vcfs = all_filtered_vcfs.mix(filter_vcf_deepv.out)
     }
 
     if (run_bcftools) {
@@ -716,12 +698,7 @@ workflow {
 
         filter_vcf_bcftools("bcftools", bcftools_call.out)
 
-        merge_and_count_bcftools(
-            filter_vcf_bcftools.out,
-            flag_correction.out,
-            gatk_ref_dict.out,
-            "bcftools"
-        )
+        all_filtered_vcfs = all_filtered_vcfs.mix(filter_vcf_bcftools.out)
     }
 
     if (run_lofreq) {
@@ -737,11 +714,17 @@ workflow {
 
         filter_vcf_lofreq("lofreq", lofreq_call.out)
 
-        merge_and_count_lofreq(
-            filter_vcf_lofreq.out,
+        all_filtered_vcfs = all_filtered_vcfs.mix(filter_vcf_lofreq.out)
+    }
+
+    if (run_trgt || run_deepv || run_bcftools || run_lofreq) {
+        // Count every sample against the same cross-caller variant catalog.
+        // Full BAMs include loci outside TRGT's repeat-spanning read subset.
+        merge_and_count(
+            all_filtered_vcfs,
             flag_correction.out,
             gatk_ref_dict.out,
-            "lofreq"
+            "combined"
         )
     }
 }

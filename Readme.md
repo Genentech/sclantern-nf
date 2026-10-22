@@ -9,7 +9,7 @@ Create and activate the conda env:
 ```
 conda create -n sclantern_nf
 conda activate sclantern_nf
-mamba install "python>=3.10" samtools minimap2 bcftools tabix biopython numpy pandas pysam gatk4 trgt=5
+mamba install "python>=3.10" samtools minimap2 bcftools tabix biopython numpy pandas pysam gatk4 vcflib trgt=5
 ```
 
 Verify `trgt --version` prints v5. [TRGT v5](https://github.com/PacificBiosciences/trgt) adds phased / haplotagged BAM handling. This pipeline merges per-chromosome VCFs with `bcftools merge` in `workflows/merge_and_count.nf` (not TRGT’s `trgt merge`).

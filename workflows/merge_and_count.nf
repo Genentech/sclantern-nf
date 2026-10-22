@@ -1,19 +1,19 @@
-// todo: should we use trgt merge instead of bcftools merge?
 process merge_vcf {
     label "lowMem"
+    publishDir "${params.outdir}/vcf/combined", mode: 'copy'
 
     input:
-    tuple(val(chrom), path(vcf_files), path(csi_files))
+    // Isolate inputs: callers may produce identical VCF basenames.
+    tuple(val(chrom), path(vcf_files, stageAs: 'vcfs??/*'))
 
     output:
     tuple(val(chrom),
-          path("${chrom}.merged.vcf.gz"),
-          path("${chrom}.merged.vcf.gz.csi"))
+          path("combined.${chrom}.vcf.gz"),
+          path("combined.${chrom}.vcf.gz.csi"))
 
     script:
     """
-    bcftools merge --force-single -Oz -o ${chrom}.merged.vcf.gz $vcf_files
-    bcftools index ${chrom}.merged.vcf.gz
+    merge_variant_sites.sh combined.${chrom}.vcf.gz $vcf_files
     """
 }
 
@@ -22,7 +22,7 @@ process count_read_alleles {
 
     input:
     tuple(val(chrom),
-          val(meta), path(trgt_bam), path(trgt_bai),
+          val(meta), path(bam), path(bai),
           path(ref_fa), path(ref_faidx), path(ref_dict),
           path(variants_vcf), path(variants_csi))
 
@@ -32,7 +32,7 @@ process count_read_alleles {
     script:
     """
     allele_read_count.py \
-        --bam_file $trgt_bam \
+        --bam_file $bam \
         --genome_fasta $ref_fa \
         --variants_vcf $variants_vcf \
         --sample_name ${meta.sample} \
@@ -68,19 +68,11 @@ workflow merge_and_count {
     grouped_vcf = vcf_csi_ch.map{
         meta, vcf, csi ->
         tuple(meta.chrom, vcf)
-    }.groupTuple()
+    }.groupTuple().map { chrom, vcfs ->
+        tuple(chrom, vcfs.sort { it.toString() })
+    }
 
-    grouped_csi = vcf_csi_ch.map{
-        meta, vcf, csi ->
-        tuple(meta.chrom, csi)
-    }.groupTuple()
-
-    merge_vcf(
-        grouped_vcf.combine(
-            grouped_csi,
-            by: 0
-        )
-    )
+    merge_vcf(grouped_vcf)
 
     count_read_alleles(
         bam_bai_ch.map{
