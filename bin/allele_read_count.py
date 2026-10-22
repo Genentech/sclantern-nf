@@ -60,8 +60,8 @@ def aligner_init(match = 2,mismatch = -1,internal_gap = -1, end_gap = -0.5,mode 
 
 
 def loci_assign_reads(bam, fasta, chrom,pos,ref,alts,flank = 0):
-    alted_ref = fasta.fetch(start = pos-flank-1,end = pos+len(ref)+flank-1,region = chrom)
-    alted_ref = ref_to_alt(alted_ref,ref,alts,flank)
+    reference_seq = fasta.fetch(start = pos-flank-1,end = pos+len(ref)+flank-1,region = chrom)
+    alted_ref = ref_to_alt(reference_seq,ref,alts,flank)
 
     # result = pd.DataFrame({'cell': [], 'UMI': [], "allele":[]})
     #result = pd.DataFrame({'qname': [], "allele":[],"score":[]})
@@ -87,9 +87,11 @@ def loci_assign_reads(bam, fasta, chrom,pos,ref,alts,flank = 0):
             id = np.where(np.array(scores)==max(scores))[0][0]
             # new_row = {'cell': read.get_tag("CB"), 'UMI': read.get_tag("XM"),"allele":alts[id]}
             new_row = {'qname': read.qname,"allele":alted_ref[id],"score":max(scores)}
+            # Candidates are length-sorted, so REF is not necessarily first.
+            new_row['allele_type'] = 'REF' if alted_ref[id] == reference_seq else 'ALT'
             result.append(new_row)
     # result = result.groupby(["cell","UMI","allele"]).size().reset_index(name='count')
-    result = pd.DataFrame(result, columns=["qname", "allele", "score"])
+    result = pd.DataFrame(result, columns=["qname", "allele", "score", "allele_type"])
     result["chrom"] = chrom
     result["pos"] = pos 
     return(result)
@@ -112,7 +114,7 @@ def assign_reads(
     if result:
         result = pd.concat(result, ignore_index=True)
     else:
-        result = pd.DataFrame([], columns=["qname", "allele"])
+        result = pd.DataFrame([], columns=["qname", "allele", "allele_type"])
 
     return result
 
@@ -139,7 +141,7 @@ def assignments_to_counts(
     df_assignments['locus'] = loc
 
     return(
-        df_assignments.groupby(['cell', 'umi', 'allele', 'locus'])
+        df_assignments.groupby(['cell', 'umi', 'allele', 'locus', 'allele_type'])
         .size()
         .reset_index(name='count')
     )
