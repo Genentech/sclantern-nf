@@ -16,3 +16,7 @@ dependencies:
   - gatk4
   - trgt=5
   - lofreq
+  # Optional cluster recall also needs sclanternR installed in this R library.
+  - r-base
+  - r-argparse
+  - r-data.table

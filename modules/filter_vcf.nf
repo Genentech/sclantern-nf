@@ -9,6 +9,8 @@ process filter_vcf {
     val(mode)
     tuple(val(meta),
           path(in_vcf), path(in_tbi_or_csi))
+    // Ensures -resume invalidated when thresholds change
+    val(filter_options)
 
     output:
     tuple(val(meta),
@@ -18,7 +20,7 @@ process filter_vcf {
     script:
     def karyotype_arg = (mode != 'trgt') ? "--karyotype ${meta.karyotype}" : ''
     def extra_filter_args = (mode == 'bcftools')
-        ? "--min-alt-count ${params.bcftools_min_alt_count} --min-alt-fraction ${params.bcftools_min_alt_fraction}"
+        ? "--min-alt-count ${filter_options.min_alt_count} --min-alt-fraction ${filter_options.min_alt_fraction}"
         : ''
     """
     vcf_filter.py \

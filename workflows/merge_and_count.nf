@@ -1,19 +1,20 @@
 process merge_vcf {
     label "lowMem"
-    publishDir "${params.outdir}/vcf/combined", mode: 'copy'
+    publishDir { "${params.outdir}/vcf/${out_prefix}" }, mode: 'copy'
 
     input:
     // Isolate inputs: callers may produce identical VCF basenames.
     tuple(val(chrom), path(vcf_files, stageAs: 'vcfs??/*'))
+    val(out_prefix)
 
     output:
     tuple(val(chrom),
-          path("combined.${chrom}.vcf.gz"),
-          path("combined.${chrom}.vcf.gz.csi"))
+          path("${out_prefix}.${chrom}.vcf.gz"),
+          path("${out_prefix}.${chrom}.vcf.gz.csi"))
 
     script:
     """
-    merge_variant_sites.sh combined.${chrom}.vcf.gz $vcf_files
+    merge_variant_sites.sh ${out_prefix}.${chrom}.vcf.gz $vcf_files
     """
 }
 
@@ -49,7 +50,7 @@ process rbind_allele_read_count {
     val(out_prefix)
 
     output:
-    path("${out_prefix}.${sample}.allele_read_count.tsv")
+    tuple val(sample), path("${out_prefix}.${sample}.allele_read_count.tsv")
 
     script:
     """
@@ -72,7 +73,7 @@ workflow merge_and_count {
         tuple(chrom, vcfs.sort { it.toString() })
     }
 
-    merge_vcf(grouped_vcf)
+    merge_vcf(grouped_vcf, out_prefix)
 
     count_read_alleles(
         bam_bai_ch.map{
@@ -93,4 +94,8 @@ workflow merge_and_count {
         }.groupTuple(),
         out_prefix
     )
+
+    emit:
+    counts = rbind_allele_read_count.out
+    vcfs = merge_vcf.out
 }

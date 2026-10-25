@@ -9,7 +9,8 @@ Create and activate the conda env:
 ```
 conda create -n sclantern_nf
 conda activate sclantern_nf
-mamba install "python>=3.10" samtools minimap2 bcftools tabix biopython numpy pandas pysam gatk4 vcflib trgt=5
+mamba install "python>=3.10" samtools minimap2 bcftools tabix biopython numpy pandas pysam gatk4 vcflib trgt=5 r r-devtools r-remotes
+Rscript -e 'devtools::install_github("Genentech/sclanternR")'
 ```
 
 Verify `trgt --version` prints v5. [TRGT v5](https://github.com/PacificBiosciences/trgt) adds phased / haplotagged BAM handling. This pipeline merges per-chromosome VCFs with `bcftools merge` in `workflows/merge_and_count.nf` (not TRGT’s `trgt merge`).
@@ -73,6 +74,8 @@ Or to keep the most recent run’s cache (for `-resume`):
 ```
 nextflow clean -f -but last
 ```
+
+## Notes
 
 **Sample sheet:** CSV with columns **`sample_name`**, **`path`**, and **`gender`**. Values for **`gender`** must be **`male`** or **`female`** (case-insensitive; surrounding whitespace is trimmed). Internally, **`female`** maps to karyotype **`XX`** and **`male`** to **`XY`** for TRGT (`--karyotype`), DeepVariant haploid sex-chromosome calling (`--haploid_contigs` when XY), and DeepVariant VCF filtering.
 
