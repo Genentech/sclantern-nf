@@ -3,6 +3,7 @@ process cluster_cells {
     label 'longJob'
     tag "$sample"
     publishDir "${params.outdir}/clustering", mode: 'copy'
+    beforeScript params.beforeR
 
     input:
     tuple val(sample), path(counts)

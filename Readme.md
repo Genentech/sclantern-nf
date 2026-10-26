@@ -9,13 +9,34 @@ Create and activate the conda env:
 ```
 conda create -n sclantern_nf
 conda activate sclantern_nf
-mamba install "python>=3.10" samtools minimap2 bcftools tabix biopython numpy pandas pysam gatk4 vcflib trgt=5 r r-devtools r-remotes
-Rscript -e 'devtools::install_github("Genentech/sclanternR")'
+conda install "python>=3.10" samtools minimap2 bcftools tabix biopython numpy pandas pysam gatk4 vcflib trgt=5 vcflib
 ```
 
 Verify `trgt --version` prints v5. [TRGT v5](https://github.com/PacificBiosciences/trgt) adds phased / haplotagged BAM handling. This pipeline merges per-chromosome VCFs with `bcftools merge` in `workflows/merge_and_count.nf` (not TRGT’s `trgt merge`).
 
 Nextflow must be installed separately (see [nextflow.io](https://www.nextflow.io/docs/latest/install.html)).
+
+### R dependencies
+
+The optional flag `--cluster_rerun_calling` requires that R
+additionally be installed, along with the
+[sclanternR](https://github.com/Genentech/sclanternR) package.
+
+To install into the conda environment, you can do:
+
+```
+conda install r r-devtools r-remotes
+Rscript -e 'devtools::install_github("Genentech/sclanternR")'
+```
+
+However, in some HPC cluster environments, it may be beneficial to use
+a separate R installation outside of conda. In that case, you can
+adjust the `beforeR` parameter in `nextflow.config` to load the
+appropriate modules; for example,
+```
+beforeR = "export LMOD_CACHED_LOADS=no; ml purge && ml R"
+```
+replacing `ml R` with the appropriate module(s) on your cluster.
 
 ## Run (example)
 
