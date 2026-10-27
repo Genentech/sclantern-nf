@@ -2,7 +2,6 @@ process cluster_cells {
     label 'midMem'
     label 'longJob'
     tag "$sample"
-    publishDir "${params.outdir}/clustering", mode: 'copy'
     beforeScript params.beforeR
 
     input:
@@ -28,7 +27,6 @@ process cluster_cells {
 process split_cluster_bams {
     label 'lowMem'
     tag "${meta.sample}:${meta.chrom}"
-    publishDir "${params.outdir}/clustering", mode: 'copy', pattern: '*.reads.tsv'
 
     input:
     tuple val(sample), val(meta), path(bam), path(bai), path(assignments)
@@ -42,25 +40,6 @@ process split_cluster_bams {
     split_cluster_bams.py \
         --bam "$bam" --assignments "$assignments" --sample "$sample" \
         --outdir clusters --summary "${sample}.${meta.chrom}.reads.tsv"
-    """
-}
-
-process merge_cluster_bams {
-    label 'lowMem'
-    label 'parallel'
-    tag "$sample"
-    publishDir "${params.outdir}/pseudobulk", mode: 'copy'
-
-    input:
-    tuple val(sample), path(bams, stageAs: 'chrom??/*'), path(bais, stageAs: 'chrom??/*')
-
-    output:
-    tuple val(sample), path("${sample}.bam"), path("${sample}.bam.bai")
-
-    script:
-    """
-    samtools merge -c -p -@ $task.cpus -o "${sample}.bam" $bams
-    samtools index -@ $task.cpus "${sample}.bam"
     """
 }
 
@@ -85,12 +64,8 @@ workflow cluster_pseudobulks {
                           parent_sample: meta.sample, cluster: cluster], bam, index)
         }
     }
-    merge_cluster_bams(
-        cluster_bams.map { meta, bam, bai -> tuple(meta.sample, bam, bai) }.groupTuple()
-    )
 
     emit:
     bams = cluster_bams
     assignments = cluster_cells.out
-    pseudobulks = merge_cluster_bams.out
 }

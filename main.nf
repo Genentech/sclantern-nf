@@ -307,9 +307,34 @@ process samtools_merge_flag_correction {
     """
 }
 
-include { merge_and_count; merge_and_count as recount } from "./workflows/merge_and_count.nf"
-include { call_variants; call_variants as cluster_call_variants } from './workflows/call_variants.nf'
-include { cluster_pseudobulks } from './workflows/cluster_pseudobulks.nf'
+process publish_counts {
+    label "tinyMem"
+    label "shortJob"
+
+    publishDir params.outdir, mode: 'copy'
+
+    input:
+    tuple(val(sample), path(counts))
+
+    output:
+    path("combined.${sample}.allele_read_count.tsv")
+
+    script:
+    """
+    cp $counts combined.${sample}.allele_read_count.tsv
+    """
+}
+
+include { merge_and_count } from "./workflows/merge_and_count.nf"
+include { call_variants } from './workflows/call_variants.nf'
+// A workflow can only be called once, so each cluster/recall pass has its own alias.
+include {
+    cluster_iteration as cluster_iteration1;
+    cluster_iteration as cluster_iteration2;
+    cluster_iteration as cluster_iteration3;
+    cluster_iteration as cluster_iteration4;
+    cluster_iteration as cluster_iteration5
+} from './workflows/cluster_iteration.nf'
 
 workflow {
     if ( !(params.trgt_karyotype in ['XX', 'XY']) ) {
@@ -320,8 +345,13 @@ workflow {
     def run_deepv = params.runDeepv.toString().toBoolean()
     def run_bcftools = params.runBcftools.toString().toBoolean()
     def run_lofreq = params.runLofreq.toString().toBoolean()
-    def rerun_calling = params.cluster_rerun_calling.toString().toBoolean()
-    if (rerun_calling && !(run_trgt || run_deepv || run_bcftools || run_lofreq)) {
+    // Number of cluster/recall passes; true/false are accepted as 1/0.
+    def rerun = params.cluster_rerun_calling.toString()
+    if (!(rerun ==~ /true|false|[0-5]/)) {
+        error "--cluster_rerun_calling must be an integer from 0 to 5, got: ${rerun}"
+    }
+    def n_rerun = rerun == 'true' ? 1 : rerun == 'false' ? 0 : rerun.toInteger()
+    if (n_rerun > 0 && !(run_trgt || run_deepv || run_bcftools || run_lofreq)) {
         error '--cluster_rerun_calling requires at least one enabled variant caller.'
     }
 
@@ -436,17 +466,39 @@ workflow {
         merge_and_count(
             call_variants.out.vcfs,
             flag_correction.out,
-            gatk_ref_dict.out,
-            "combined"
+            gatk_ref_dict.out
         )
-        if (rerun_calling) {
-            cluster_pseudobulks(merge_and_count.out.counts, flag_correction.out)
-            cluster_call_variants(cluster_pseudobulks.out.bams, gatk_ref_dict.out,
-                                  caller_bed, trgt_bed_chunks, par_bed_for_deepv)
-            // Retain first-pass variants, including those from unassigned cells.
-            // All original samples are recounted against the same global catalog.
-            recount(call_variants.out.vcfs.mix(cluster_call_variants.out.vcfs),
-                    flag_correction.out, gatk_ref_dict.out, "cluster_rerun")
+
+        // Each pass reclusters on the previous pass's counts.
+
+        // NOTE: we could instead use "proper" iteration via run-until
+        // with topic channels, or via Nextflow's experimental feature
+        // recurse(). However these have other limitations, such as
+        // not allowing reduction operators like .collect(), which
+        // requires some gymnastics to avoid; for now, we opt for the
+        // ugly, but simpler approach of hard-coded iterations
+        counts = merge_and_count.out.counts
+        if (n_rerun >= 1) {
+            counts = cluster_iteration1(counts, flag_correction.out, gatk_ref_dict.out,
+                                         caller_bed, trgt_bed_chunks, par_bed_for_deepv)
         }
+        if (n_rerun >= 2) {
+            counts = cluster_iteration2(counts, flag_correction.out, gatk_ref_dict.out,
+                                         caller_bed, trgt_bed_chunks, par_bed_for_deepv)
+        }
+        if (n_rerun >= 3) {
+            counts = cluster_iteration3(counts, flag_correction.out, gatk_ref_dict.out,
+                                         caller_bed, trgt_bed_chunks, par_bed_for_deepv)
+        }
+        if (n_rerun >= 4) {
+            counts = cluster_iteration4(counts, flag_correction.out, gatk_ref_dict.out,
+                                         caller_bed, trgt_bed_chunks, par_bed_for_deepv)
+        }
+        if (n_rerun >= 5) {
+            counts = cluster_iteration5(counts, flag_correction.out, gatk_ref_dict.out,
+                                         caller_bed, trgt_bed_chunks, par_bed_for_deepv)
+        }
+        // Only the last pass's counts are published.
+        publish_counts(counts)
     }
 }

@@ -21,7 +21,10 @@ modules/
   samtools_sort_index.nf  Reusable sort+index (included twice as sort_index_orig, sort_index_remapped)
   filter_vcf.nf           VCF quality filtering (mode: trgt, dv, bcftools, or lofreq)
 workflows/
+  call_variants.nf        TRGT, DeepVariant, bcftools, and LoFreq branches
   merge_and_count.nf      Merge per-chr VCFs, count allele reads, produce per-sample TSVs
+  cluster_pseudobulks.nf  Cluster cells on counts, split BAMs into per-cluster pseudobulks
+  cluster_iteration.nf    One cluster/recall pass; included once per pass (max 5)
 bin/
   allele_read_count.py    Assign reads to alleles via pairwise alignment (BioPython)
   bam_for_cv.py           Tag reads with CB/UMI in qname for variant calling
@@ -54,7 +57,7 @@ environment.yaml    Conda env spec (see Environment setup below)
    c. **bcftools branch**: per-chr bcftools mpileup/call (ploidy trick for rare variants) -> filter VCF
    d. **LoFreq branch**: per-chr lofreq indelqual + lofreq call (statistical model for rare variants) -> filter VCF (passthrough)
 9. Merge variants + produce UMI variant table
-10. (Optional) Run sclanternR clustering, construct pseudobulk BAMs, repeat steps 8 and 9 using the pseudobulk BAMs for variant calling.
+10. (Optional, `--cluster_rerun_calling N`) N times: run sclanternR clustering on the previous counts, construct pseudobulk BAMs, repeat steps 8 and 9 using the pseudobulk BAMs for variant calling.
 
 Step 8 is controlled by `--runTrgt`, `--runDeepv`, `--runBcftools`, and `--runLofreq`. TRGT and DeepVariant default to true; bcftools and LoFreq default to false. Set any to false to skip that branch. The bcftools and LoFreq branches do not require `--repeats_bed`.
 
@@ -117,7 +120,7 @@ Clean the work directory after a successful run with `nextflow clean -f` (or `ne
 | `lofreq_min_bq` | `6` | LoFreq min base quality (`-q`/`--min-bq`) |
 | `lofreq_min_mq` | `0` | LoFreq min mapping quality (`-m`/`--min-mq`) |
 | `lofreq_filter_large_ins` | `true` | Filter reads with >100bp insertions before LoFreq (workaround for [CSB5/lofreq#158](https://github.com/CSB5/lofreq/issues/158)) |
-| `cluster_rerun_calling` | `false` | Enable one cluster/recall pass |
+| `cluster_rerun_calling` | `0` | Number of cluster/recall passes (0-5), each clustering on the previous pass's counts (`true`/`false` = 1/0) |
 | `cluster_n_clusters` | `8` | Initial model clusters, capped to available cells |
 | `cluster_min_cells` | `30` | Merge small clusters toward this minimum; a whole sample may be smaller |
 | `cluster_n_loci` | `30` | Informative loci selected by the model |
@@ -161,23 +164,30 @@ Processes are tagged with resource labels defined in nextflow.config:
 Run `mamba run -n sclantern_nf python -m unittest discover -s tests -v`.
 Tests exercise BAM preservation, barcode routing, clustering edge cases,
 reproducibility, and cross-caller variant unions. R tests require the optional
-clustering dependencies. Use the example pipeline to exercise both passes
-with installed variant callers.
+clustering dependencies. Use the example pipeline (e.g. `--cluster_rerun_calling 2`)
+to exercise the cluster loop with installed variant callers.
 
 ## Outputs
 
 Outputs under `--outdir`:
 
-- `combined.<sample>.allele_read_count.tsv` and `vcf/combined/`: first-pass counts and catalog.
-- `clustering/<sample>.clusters.tsv`: cell-to-cluster assignments (original sample-prefixed cell IDs).
-- `clustering/<sample>.<chrom>.reads.tsv`: assigned/unassigned read totals.
-- `pseudobulk/<sample>.cluster<ID>.bam` and `.bam.bai`: each cluster's BAM across processed chromosomes.
-- `vcf/cluster_rerun/cluster_rerun.<chrom>.vcf.gz` and `.csi`: expanded shared catalog.
-- `cluster_rerun.<sample>.allele_read_count.tsv`: final counts, using original cell IDs.
+- `<sample>.flag_corrected.bam` and `.bai`: merged flag-corrected BAMs.
+- `combined.<sample>.allele_read_count.tsv`: final counts, using original cell IDs. With
+  `--cluster_rerun_calling N > 0` these come from the last cluster pass; otherwise from the
+  first pass.
 
-Both passes share `workflows/call_variants.nf`. Existing preprocessing can be
-reused with `-resume`; the initial upgrade from the inline caller processes
-will rerun calling because their Nextflow process names have changed.
+Intermediate results (VCF catalogs, cluster assignments, pseudobulk BAMs, earlier passes'
+counts) are not published; find them in the work directory via `.nextflow.log`.
+
+### Cluster passes
+
+Each pass runs `workflows/cluster_iteration.nf` and counts all samples against
+only that pass's pseudobulk calls. A workflow can only be called once, so
+`main.nf` includes it under five aliases (`cluster_iteration1`-`5`) and chains
+them with `if (n_rerun >= k)`; raise the maximum by adding an alias and a block.
+
+First-pass caller tasks keep their process names and inputs, so `-resume`
+reuses them; raising N reuses earlier passes.
 
 ## Caveats
 

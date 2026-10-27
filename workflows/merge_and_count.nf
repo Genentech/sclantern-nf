@@ -1,20 +1,18 @@
 process merge_vcf {
     label "lowMem"
-    publishDir { "${params.outdir}/vcf/${out_prefix}" }, mode: 'copy'
 
     input:
     // Isolate inputs: callers may produce identical VCF basenames.
     tuple(val(chrom), path(vcf_files, stageAs: 'vcfs??/*'))
-    val(out_prefix)
 
     output:
     tuple(val(chrom),
-          path("${out_prefix}.${chrom}.vcf.gz"),
-          path("${out_prefix}.${chrom}.vcf.gz.csi"))
+          path("variants.${chrom}.vcf.gz"),
+          path("variants.${chrom}.vcf.gz.csi"))
 
     script:
     """
-    merge_variant_sites.sh ${out_prefix}.${chrom}.vcf.gz $vcf_files
+    merge_variant_sites.sh variants.${chrom}.vcf.gz $vcf_files
     """
 }
 
@@ -43,18 +41,16 @@ process count_read_alleles {
 
 process rbind_allele_read_count {
     label "midMem"
-    publishDir params.outdir, mode: 'copy'
 
     input:
     tuple(val(sample), path(tsv_files))
-    val(out_prefix)
 
     output:
-    tuple val(sample), path("${out_prefix}.${sample}.allele_read_count.tsv")
+    tuple val(sample), path("${sample}.allele_read_count.tsv")
 
     script:
     """
-    rbind_df_tsvs.py ${out_prefix}.${sample}.allele_read_count.tsv ${tsv_files}
+    rbind_df_tsvs.py ${sample}.allele_read_count.tsv ${tsv_files}
     """
 }
 
@@ -63,7 +59,6 @@ workflow merge_and_count {
     vcf_csi_ch
     bam_bai_ch
     gatk_ref_dict_ch
-    out_prefix
 
     main:
     grouped_vcf = vcf_csi_ch.map{
@@ -73,7 +68,7 @@ workflow merge_and_count {
         tuple(chrom, vcfs.sort { it.toString() })
     }
 
-    merge_vcf(grouped_vcf, out_prefix)
+    merge_vcf(grouped_vcf)
 
     count_read_alleles(
         bam_bai_ch.map{
@@ -91,8 +86,7 @@ workflow merge_and_count {
     rbind_allele_read_count(
         count_read_alleles.out.map{
             meta, tsv -> tuple(meta.sample, tsv)
-        }.groupTuple(),
-        out_prefix
+        }.groupTuple()
     )
 
     emit:

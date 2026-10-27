@@ -18,8 +18,8 @@ Nextflow must be installed separately (see [nextflow.io](https://www.nextflow.io
 
 ### R dependencies
 
-The optional flag `--cluster_rerun_calling` requires that R
-additionally be installed, along with the
+The optional flag `--cluster_rerun_calling N` (number of cluster/recall
+passes, 0-5, default 0) requires that R additionally be installed, along with the
 [sclanternR](https://github.com/Genentech/sclanternR) package.
 
 To install into the conda environment, you can do:
