@@ -28,6 +28,7 @@ workflows/
 bin/
   allele_read_count.py    Assign reads to alleles via pairwise alignment (BioPython)
   flagCorrection.py       Restore primary flags after GATK SplitNCigarReads
+  merge_sample_bams.py    Standalone: merge per-lineage BAMs into one sample (not run by main.nf)
   vcf_filter.py           TRGT, DeepVariant, bcftools, and LoFreq VCF record filtering
   lofreq_add_sample.py    Convert LoFreq INFO-only VCF to standard single-sample VCF
   rbind_df_tsvs.py        Concatenate per-chromosome allele count TSVs
@@ -157,6 +158,25 @@ Processes are tagged with resource labels defined in nextflow.config:
 - Use `--runLofreq true` to enable LoFreq rare variant calling; LoFreq uses its own statistical model (Bonferroni-corrected p-values) with no manual count/fraction thresholds
 - Use `-resume` to reuse cached preprocessing when iterating on downstream steps
 - DeepVariant requires Singularity to pull its Docker container
+
+### Merging lineage BAMs for benchmarking
+
+When lineages are sequenced separately, calling each one as its own sample makes
+lineage-specific variants unrealistically easy to find. `bin/merge_sample_bams.py` merges
+them into one sample first. It runs outside the pipeline:
+
+```bash
+mamba run -n sclantern_nf python bin/merge_sample_bams.py \
+  --sample_sheet lineages.csv --merged_name lineages --outdir merged/ --threads 4
+```
+
+The input uses the pipeline's sample sheet format, and each `sample_name` labels one BAM.
+CB tags become `{sample_name}_{CB}`, so barcodes can't collide. Inputs need identical
+`@SQ` lines, coordinate sorting, and one shared `gender`. The script writes:
+- `lineages.bam` (+ `.bai`);
+- `lineages.barcodes.tsv` (`source_sample, original_cb, cell, n_reads`), whose `cell`
+  matches the count tables and cluster assignments;
+- `lineages.sample_sheet.csv`, to pass as `--sample_sheet`.
 
 ## Tests
 
