@@ -38,7 +38,7 @@ process split_cluster_bams {
     script:
     """
     split_cluster_bams.py \
-        --bam "$bam" --assignments "$assignments" --sample "$sample" \
+        --bam "$bam" --assignments "$assignments" \
         --outdir clusters --summary "${sample}.${meta.chrom}.reads.tsv"
     """
 }

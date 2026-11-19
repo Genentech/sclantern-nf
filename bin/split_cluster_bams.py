@@ -10,43 +10,33 @@ from contextlib import ExitStack
 import pysam
 
 
-def split_clusters(bam_path, assignments_path, sample, outdir, summary_path):
+def split_clusters(bam_path, assignments_path, outdir, summary_path):
     assignments = {}
-    prefix = sample + "_"
     with open(assignments_path, newline="") as handle:
         reader = csv.DictReader(handle, delimiter="\t")
         if not {"cell", "cluster"}.issubset(reader.fieldnames or []):
             raise ValueError("Assignments must have cell and cluster columns")
         for row in reader:
             cell, cluster = row["cell"], row["cluster"]
-            if not cell.startswith(prefix) or not cell[len(prefix):]:
-                raise ValueError(f"Cell {cell!r} does not belong to sample {sample!r}")
-            barcode = cell[len(prefix):]
-            if barcode in assignments:
+            if not cell:
+                raise ValueError("Empty cell barcode in assignments")
+            if cell in assignments:
                 raise ValueError(f"Duplicate cell assignment: {cell}")
             if cluster and not re.fullmatch(r"[1-9][0-9]*", cluster):
                 raise ValueError(f"Invalid cluster ID: {cluster!r}")
-            assignments[barcode] = cluster
+            assignments[cell] = cluster
 
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
-    # bam_for_cv appends CB, XM, and the original sample before remapping.
-    # Remapping removes CB/XM tags, but keeps this qname intact.
-    qname_pattern = re.compile(r"^.+_([ACGT]+)_([ACGT]+)_" + re.escape(sample) + r"$")
     counts = {}
     skipped = 0
     with ExitStack() as stack:
         source = stack.enter_context(pysam.AlignmentFile(bam_path, "rb"))
         writers = {}
         for read in source:
-            if read.has_tag("CB"):
-                barcode = read.get_tag("CB")
-            else:
-                match = qname_pattern.fullmatch(read.query_name or "")
-                if match is None:
-                    raise ValueError(f"Cannot recover cell barcode from read {read.query_name!r}")
-                barcode = match.group(1)
-            cluster = assignments.get(barcode)
+            if not read.has_tag("CB"):
+                raise ValueError(f"Read {read.query_name!r} has no CB tag")
+            cluster = assignments.get(read.get_tag("CB"))
             if not cluster:
                 skipped += 1
                 continue
@@ -72,11 +62,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bam", required=True)
     parser.add_argument("--assignments", required=True)
-    parser.add_argument("--sample", required=True)
     parser.add_argument("--outdir", required=True)
     parser.add_argument("--summary", required=True)
     args = parser.parse_args()
-    split_clusters(args.bam, args.assignments, args.sample, args.outdir, args.summary)
+    split_clusters(args.bam, args.assignments, args.outdir, args.summary)
 
 
 if __name__ == "__main__":

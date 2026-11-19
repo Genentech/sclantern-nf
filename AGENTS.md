@@ -27,9 +27,7 @@ workflows/
   cluster_iteration.nf    One cluster/recall pass; included once per pass (max 5)
 bin/
   allele_read_count.py    Assign reads to alleles via pairwise alignment (BioPython)
-  bam_for_cv.py           Tag reads with CB/UMI in qname for variant calling
-  read_name_tag.py        Helper: embed BAM tags into read qnames
-  flagCorrection.py       Restore original flags after GATK SplitNCigarReads
+  flagCorrection.py       Restore primary flags after GATK SplitNCigarReads
   vcf_filter.py           TRGT, DeepVariant, bcftools, and LoFreq VCF record filtering
   lofreq_add_sample.py    Convert LoFreq INFO-only VCF to standard single-sample VCF
   rbind_df_tsvs.py        Concatenate per-chromosome allele count TSVs
@@ -46,10 +44,11 @@ environment.yaml    Conda env spec (see Environment setup below)
 
 1. Sort/index input BAMs
 2. Split by chromosome (24-way parallelism)
-3. Tag reads with CB/UMI in qnames (`bam_for_cv.py`)
-4. BAM -> FASTQ -> minimap2 remap (regenerates base qualities stripped by pbmm2)
+3. Drop reads lacking CB or XM
+4. BAM -> FASTQ -> minimap2 remap (regenerates base qualities stripped by pbmm2). CB/XM are
+   carried through as tags (`samtools fastq -T CB,XM` + `minimap2 -y`); qnames are unchanged
 5. GATK SplitNCigarReads (split at splice junctions)
-6. Flag correction (restore original alignment flags)
+6. Flag correction (clear the supplementary flag SplitNCigarReads sets on split pieces)
 7. Merge flag-corrected BAMs per sample (published output)
 8. Variant calling:
    a. **TRGT branch**: split BED into chunks -> TRGT genotype -> concat chunks -> filter VCF
@@ -171,8 +170,10 @@ to exercise the cluster loop with installed variant callers.
 
 Outputs under `--outdir`:
 
-- `<sample>.flag_corrected.bam` and `.bai`: merged flag-corrected BAMs.
-- `combined.<sample>.allele_read_count.tsv`: final counts, using original cell IDs. With
+- `<sample>.flag_corrected.bam` and `.bai`: merged flag-corrected BAMs, with original qnames
+  and CB/XM tags.
+- `combined.<sample>.allele_read_count.tsv`: final counts, with columns `sample, cell, umi,
+  allele, locus, allele_type, count`; `cell` is the raw CB tag value. With
   `--cluster_rerun_calling N > 0` these come from the last cluster pass; otherwise from the
   first pass.
 

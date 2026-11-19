@@ -32,7 +32,8 @@ class SplitClusterBamsTests(unittest.TestCase):
         with pysam.AlignmentFile(str(self.bam), 'wb', header=header) as bam:
             for i, barcode in enumerate(['AAAA', 'CCCC', 'AAAA', 'GGGG', 'TTTT']):
                 read = pysam.AlignedSegment(bam.header)
-                read.query_name = f'molecule/{i}_{barcode}_ACGT_{self.sample}'
+                # Qnames repeat across SMRT cells; routing must not depend on them.
+                read.query_name = f'molecule/{i % 2}'
                 read.query_sequence = 'ACGTACGTAA'
                 read.query_qualities = [10, 20, 30, 40, 50, 15, 25, 35, 45, 55]
                 read.flag = 2048 if i == 2 else 16
@@ -43,9 +44,8 @@ class SplitClusterBamsTests(unittest.TestCase):
                 read.set_tag('RG', 'rg1')
                 read.set_tag('SA', 'chr1,101,-,2S8M,37,1;')
                 read.set_tag('NM', 1)
-                if i == 1:
-                    read.set_tag('CB', barcode)
-                    read.set_tag('XM', 'ACGT')
+                read.set_tag('CB', barcode)
+                read.set_tag('XM', 'ACGT')
                 bam.write(read)
                 self.records.append(read.to_string())
 
@@ -53,11 +53,11 @@ class SplitClusterBamsTests(unittest.TestCase):
         with self.assignments.open('w') as handle:
             handle.write('cell\tcluster\n')
             for barcode, cluster in rows:
-                handle.write(f'{self.sample}_{barcode}\t{cluster}\n')
-        splitter.split_clusters(str(self.bam), self.assignments, self.sample,
+                handle.write(f'{barcode}\t{cluster}\n')
+        splitter.split_clusters(str(self.bam), self.assignments,
                                 self.root / 'clusters', self.root / 'summary.tsv')
 
-    def test_records_qualities_flags_tags_and_sample_prefix_are_preserved(self):
+    def test_records_qualities_flags_and_tags_are_preserved(self):
         self.split([('AAAA', '2'), ('CCCC', '5'), ('GGGG', ''), ('ACAC', '9')])
         for cluster, expected in [('2', [0, 2]), ('5', [1])]:
             with pysam.AlignmentFile(str(self.root / f'clusters/cluster{cluster}.bam')) as bam:
@@ -76,11 +76,26 @@ class SplitClusterBamsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Duplicate'):
             self.split([('AAAA', '1'), ('AAAA', '2')])
 
-    def test_foreign_sample_is_rejected(self):
-        self.assignments.write_text('cell\tcluster\nother_AAAA\t1\n')
-        with self.assertRaisesRegex(ValueError, 'does not belong'):
-            splitter.split_clusters(str(self.bam), self.assignments, self.sample,
-                                    self.root / 'clusters', self.root / 'summary.tsv')
+    def test_barcodes_need_not_be_dna(self):
+        with pysam.AlignmentFile(str(self.bam)) as source, \
+                pysam.AlignmentFile(str(self.root / 'prefixed.bam'), 'wb', template=source) as out:
+            for read in source:
+                read.set_tag('CB', 'lineage_A-' + read.get_tag('CB'))
+                out.write(read)
+        self.bam = self.root / 'prefixed.bam'
+        self.split([('lineage_A-AAAA', '1')])
+        with pysam.AlignmentFile(str(self.root / 'clusters/cluster1.bam')) as bam:
+            self.assertEqual(len(list(bam)), 2)
+
+    def test_read_without_barcode_is_rejected(self):
+        with pysam.AlignmentFile(str(self.bam)) as source, \
+                pysam.AlignmentFile(str(self.root / 'untagged.bam'), 'wb', template=source) as out:
+            for read in source:
+                read.set_tag('CB', None)
+                out.write(read)
+        self.bam = self.root / 'untagged.bam'
+        with self.assertRaisesRegex(ValueError, 'no CB tag'):
+            self.split([('AAAA', '1')])
 
 
 @unittest.skipUnless(shutil.which('Rscript'), 'Rscript is required')
@@ -93,8 +108,8 @@ class PseudobulkClusteringTests(unittest.TestCase):
     def cluster(self, rows, *options):
         source = self.root / 'counts.tsv'
         with source.open('w') as handle:
-            handle.write('cell\tumi\tallele\tlocus\tcount\tallele_type\n')
-            handle.writelines('\t'.join(map(str, row)) + '\n' for row in rows)
+            handle.write('sample\tcell\tumi\tallele\tlocus\tcount\tallele_type\n')
+            handle.writelines('\t'.join(map(str, ('s',) + row)) + '\n' for row in rows)
         dest = self.root / 'clusters.tsv'
         result = subprocess.run(['Rscript', str(ROOT / 'bin/pseudobulk_clustering.R'),
                                  '--in_tsv', str(source), '--out_tsv', str(dest),

@@ -2,8 +2,6 @@
 
 import argparse
 
-import re
-
 import pysam
 from Bio import Align
 import numpy as np
@@ -68,6 +66,8 @@ def loci_assign_reads(bam, fasta, chrom,pos,ref,alts,flank = 0):
     result = []
     aligner = aligner_init()
     for read in bam.fetch(chrom, pos-flank-1, pos+len(ref)+flank-1):
+        if not (read.has_tag("CB") and read.has_tag("XM")):
+            continue
         subseq = sub_reads(read,pos-flank-1, pos+len(ref)+flank-1)
         if(subseq == None):
             continue
@@ -85,13 +85,13 @@ def loci_assign_reads(bam, fasta, chrom,pos,ref,alts,flank = 0):
 #         print(alted_ref)
         if(sum(np.array(scores) > 0) > 0):
             id = np.where(np.array(scores)==max(scores))[0][0]
-            # new_row = {'cell': read.get_tag("CB"), 'UMI': read.get_tag("XM"),"allele":alts[id]}
-            new_row = {'qname': read.qname,"allele":alted_ref[id],"score":max(scores)}
+            new_row = {'cell': read.get_tag("CB"), 'umi': read.get_tag("XM"),
+                       "allele": alted_ref[id], "score": max(scores)}
             # Candidates are length-sorted, so REF is not necessarily first.
             new_row['allele_type'] = 'REF' if alted_ref[id] == reference_seq else 'ALT'
             result.append(new_row)
     # result = result.groupby(["cell","UMI","allele"]).size().reset_index(name='count')
-    result = pd.DataFrame(result, columns=["qname", "allele", "score", "allele_type"])
+    result = pd.DataFrame(result, columns=["cell", "umi", "allele", "score", "allele_type"])
     result["chrom"] = chrom
     result["pos"] = pos 
     return(result)
@@ -114,34 +114,19 @@ def assign_reads(
     if result:
         result = pd.concat(result, ignore_index=True)
     else:
-        result = pd.DataFrame([], columns=["qname", "allele", "allele_type"])
+        result = pd.DataFrame([], columns=["cell", "umi", "allele", "score", "allele_type",
+                                           "chrom", "pos"])
 
     return result
 
 # df_assignments should be a dataframe returned by assign_reads()
-def assignments_to_counts(
-        df_assignments,
-        re_qname=r"molecule/\d+_([ACTG]+)_([ACTG]+)_.*",
-        cb_group=1, umi_group=2
-):
-    cb = []
-    umi = []
-    loc = []
-
-    re_qname = re.compile(re_qname)
-    for _, row in df_assignments.iterrows():
-        matched = re_qname.match(row['qname'])
-        cb.append(matched.group(cb_group))
-        umi.append(matched.group(umi_group))
-
-        loc.append(f"{row['chrom']}_{row['pos']}")
-
-    df_assignments['cell'] = cb
-    df_assignments['umi'] = umi
-    df_assignments['locus'] = loc
-
-    return(
-        df_assignments.groupby(['cell', 'umi', 'allele', 'locus', 'allele_type'])
+def assignments_to_counts(df_assignments, sample=""):
+    df = df_assignments.assign(
+        sample=sample,
+        locus=df_assignments['chrom'].astype(str) + "_" + df_assignments['pos'].astype(str),
+    )
+    return (
+        df.groupby(['sample', 'cell', 'umi', 'allele', 'locus', 'allele_type'])
         .size()
         .reset_index(name='count')
     )
@@ -152,7 +137,7 @@ def main():
     parser.add_argument("--genome_fasta", required=True, help="Reference fasta.")
     parser.add_argument("--variants_vcf", required=True, help="VCF used for variant positions and alleles.")
     parser.add_argument("--out_count_path", required=True, help="Output csv path.")
-    parser.add_argument("--sample_name", required=False, default="", help="Add sample name as prefix to cell barcode")
+    parser.add_argument("--sample_name", required=False, default="", help="Value of the sample column")
     args = parser.parse_args()
 
     df_assignments = assign_reads(
@@ -161,10 +146,7 @@ def main():
         args.variants_vcf,
     )
 
-    counts = assignments_to_counts(df_assignments)
-
-    if counts.shape[0] > 0 and args.sample_name:
-        counts['cell'] = args.sample_name + "_" + counts['cell']
+    counts = assignments_to_counts(df_assignments, args.sample_name)
 
     counts.to_csv(
         args.out_count_path,

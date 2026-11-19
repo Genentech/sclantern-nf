@@ -40,28 +40,8 @@ process split_bam_by_chrom {
     """
 }
 
-process bam_for_cv {
-    label "lowMem"
-    label "parallel"
-
-    input:
-    tuple val(meta), path(in_bam)
-    path ref_fa
-
-    output:
-    tuple(val(meta), path("${in_bam.baseName}.tagged.bam"))
-
-    script:
-    """
-    bam_for_cv.py \
-        --sample_name ${meta.sample} \
-        --bam $in_bam \
-        --genome $ref_fa  \
-        --outbam ${in_bam.baseName}.tagged.bam \
-        --thread $task.cpus
-    """
-}
-
+// Reads lacking a cell barcode or UMI are dropped. CB/XM ride through the
+// remap as FASTQ comments (minimap2 -y), so they stay BAM tags end to end.
 process bam_to_fq {
     label "tinyMem"
     label "shortJob"
@@ -74,8 +54,10 @@ process bam_to_fq {
 
     script:
     """
-    samtools bam2fq $in_bam > ${in_bam.baseName}.fq
-    gzip ${in_bam.baseName}.fq
+    set -o pipefail
+    samtools view -u -e 'exists([CB]) && exists([XM])' $in_bam \
+        | samtools fastq -T CB,XM - \
+        | gzip > ${in_bam.baseName}.fq.gz
     """
 }
 
@@ -207,6 +189,7 @@ process run_minimap {
     minimap2 \
         -ax splice -uf -C5 \
         -t $task.cpus \
+        -y \
         --secondary=no \
         $ref_fa \
         $in_fq \
@@ -247,7 +230,7 @@ process gatk_ncigar {
     )
 
     output:
-    tuple(val(meta), path(sorted_bam), path(sorted_bam_bai),
+    tuple(val(meta),
           path("${sorted_bam.baseName}.sncr.bam"),
           path("${sorted_bam.baseName}.sncr.bai"))
 
@@ -262,13 +245,11 @@ process gatk_ncigar {
 }
 
 process flag_correction {
-    label "veryParallel"
-    label "highMem"
+    label "lowMem"
+    label "parallel"
     
     input:
-    tuple(val(meta),
-          path(orig_bam), path(orig_bam_bai),
-          path(sncr_bam), path(sncr_bam_bai))
+    tuple(val(meta), path(sncr_bam), path(sncr_bam_bai))
 
     output:
     tuple(val(meta),
@@ -277,7 +258,7 @@ process flag_correction {
 
     script:
     """
-    flagCorrection.py $orig_bam $sncr_bam ${sncr_bam.baseName}.fc.bam $task.cpus
+    flagCorrection.py $sncr_bam ${sncr_bam.baseName}.fc.bam $task.cpus
     samtools index -@ $task.cpus ${sncr_bam.baseName}.fc.bam
     """
 }
@@ -387,12 +368,10 @@ workflow {
     
     split_bam_by_chrom(sort_index_orig.out, chroms)
 
-    bam_for_cv(split_bam_by_chrom.out.map{
+    bam_to_fq(split_bam_by_chrom.out.map{
         meta, chrom, bam ->
         tuple(meta + [chrom: chrom], bam)
-    }, params.ref_fa)
-
-    bam_to_fq(bam_for_cv.out)
+    })
 
     index_orig_fasta(params.ref_fa)
     split_fasta(params.ref_fa, index_orig_fasta.out, chroms)
