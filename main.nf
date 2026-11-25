@@ -298,11 +298,11 @@ process publish_counts {
     tuple(val(sample), path(counts))
 
     output:
-    path("combined.${sample}.allele_read_count.tsv")
+    path("${sample}.allele_read_count.tsv.gz")
 
     script:
     """
-    cp $counts combined.${sample}.allele_read_count.tsv
+    gzip --stdout $counts > ${sample}.allele_read_count.tsv.gz
     """
 }
 
