@@ -17,6 +17,7 @@ Setup the conda environment:
 ```
 conda create -n sclantern-nf
 conda activate sclantern-nf
+```
 
 ## Environment
 
