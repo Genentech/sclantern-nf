@@ -1,6 +1,22 @@
 # scrnallt-nf
 
-Nextflow pipeline for single-cell / bulk tandem-repeat genotyping (TRGT, DeepVariant) and merge/count workflows. The supported stack here is **TRGT 5** via `environment_trgt5.yaml` and the `scrnalltpre2_trgt5` environment.
+# Introduction
+
+🚧 🛠️ 🏗️ 👷
+
+This repo provides the bioinformatics pipeline, implemented in Nextflow, for our [preprint](https://www.biorxiv.org/content/10.64898/2026.08.25.747112v1). It converts BAM files from scisoseq into tables of allele counts in single cells, to be used for downstream lineage tracing. 
+
+# Prerequisites
+
+Requirements:
+* Slurm
+* Nextflow
+* Conda
+
+Setup the conda environment:
+```
+conda create -n sclantern-nf
+conda activate sclantern-nf
 
 ## Environment
 
@@ -44,15 +60,7 @@ replacing `ml R` with the appropriate module(s) on your cluster.
 
 Request an interactive node if your site requires it, load Nextflow, then run from the **project root** (so `examples/` paths resolve):
 
-```
-salloc --qos=desktop --partition=interactive_cpu -c 2 --mem 16G
-```
-
-```
-ml Nextflow
-conda activate sclantern_nf
-```
-
+Run nextflow:
 ```
 nextflow run main.nf -profile shpc -resume \
   -w "${SCRATCH:-$PWD}/nxf-work" \
@@ -108,6 +116,6 @@ The repo ships `examples/sample_sheet.csv` and small test BAMs under `examples/b
 
 **Variant callers:** **`--runTrgt`** and **`--runDeepv`** (both default to `true`) control which downstream branches run. Set either to `false` to skip it. Shared preprocess (sort/split/remap through `flag_correction`) always runs. Use **`--runDeepv false -resume`** with the same `-w` work directory to re-run TRGT after tuning repeats BED without re-submitting DeepVariant jobs. Set both to `false` to run preprocessing only.
 
-## Caveats
+# Additional links
 
-Tested on small examples only; tune CPU/memory for larger runs.
+* [TRGT repeats file](https://zenodo.org/records/13178746) (used for `--repeats_bed`)
