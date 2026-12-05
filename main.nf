@@ -289,20 +289,20 @@ process samtools_merge_flag_correction {
 }
 
 process publish_counts {
-    label "tinyMem"
-    label "shortJob"
+    label "midMem"
 
     publishDir params.outdir, mode: 'copy'
 
     input:
-    tuple(val(sample), path(counts))
+    path(tsv_files)
 
     output:
-    path("${sample}.allele_read_count.tsv.gz")
+    path("allele_read_count.tsv.gz")
 
     script:
     """
-    gzip --stdout $counts > ${sample}.allele_read_count.tsv.gz
+    rbind_df_tsvs.py allele_read_count.tsv ${tsv_files}
+    gzip allele_read_count.tsv
     """
 }
 
@@ -478,6 +478,10 @@ workflow {
                                          caller_bed, trgt_bed_chunks, par_bed_for_deepv)
         }
         // Only the last pass's counts are published.
-        publish_counts(counts)
+        publish_counts(
+            counts.map{
+                sample, tsv -> tsv
+            }.collect()
+        )
     }
 }

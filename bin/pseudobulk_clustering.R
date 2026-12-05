@@ -65,6 +65,10 @@ set.seed(args$seed)
 
 dt_counts_long <- data.table::fread(args$in_tsv)
 
+# prevent cell names from being prepended by sample
+stopifnot(length(unique(dt_counts_long$sample)) == 1)
+dt_counts_long$sample <- NULL
+
 cac <- CellAlleleCounts_from_dataframe(dt_counts_long)
 cac
 
